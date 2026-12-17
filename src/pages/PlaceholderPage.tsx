@@ -3,8 +3,10 @@ import { getNavItemById } from '../config/navigation';
 import { useAppContext } from '../context/AppContext';
 import type { NavRouteId } from '../types/chess';
 
+type FutureRouteId = Exclude<NavRouteId, 'dashboard' | 'game-history' | 'rankings' | 'settings'>;
+
 const FUTURE_ROADMAP_DETAILS: Record<
-  Exclude<NavRouteId, 'dashboard' | 'settings'>,
+  FutureRouteId,
   {
     plannedPhase: string;
     capabilities: string[];
@@ -12,43 +14,34 @@ const FUTURE_ROADMAP_DETAILS: Record<
   }
 > = {
   'game-review': {
-    plannedPhase: 'Phase 2 · Engine Integration',
+    plannedPhase: 'V1.2 · Engine Integration',
     capabilities: [
       'Client/server Stockfish evaluation per half-move',
       'Move quality classification (Brilliant, Best, Inaccuracy, Mistake, Blunder)',
       'Interactive board replay with evaluation bar and best-line suggestions',
     ],
-    dataDependency: 'Requires PGN import from Chess.com monthly game archives.',
-  },
-  'game-history': {
-    plannedPhase: 'Phase 2 · Automatic Game Import',
-    capabilities: [
-      'Incremental import of monthly Chess.com PGN archives into local/DB storage',
-      'Filtering by time control, piece color, opponent rating, and result',
-      'One-click launch into interactive Game Review',
-    ],
-    dataDependency: 'Connects directly to your Chess.com /games/archives feed.',
+    dataDependency: 'Uses your imported PGN game history stored in Cloud Firestore.',
   },
   performance: {
-    plannedPhase: 'Phase 3 · Deep Analytics',
+    plannedPhase: 'V1.2 · Deep Analytics',
     capabilities: [
       'Rating progression over custom time windows',
       'White vs Black win-rate and accuracy splits',
       'Time-management and endgame conversion metrics',
     ],
-    dataDependency: 'Aggregated from imported game archives and engine evaluations.',
+    dataDependency: 'Aggregated from your imported game archives and future engine evaluations.',
   },
   openings: {
-    plannedPhase: 'Phase 3 · Opening Repertoire',
+    plannedPhase: 'V1.2 · Opening Repertoire',
     capabilities: [
       'ECO opening tree grouped by White and Black repertoires',
       'Win/draw/loss rates and average centipawn loss per opening',
       'Detection of recurring early-game sidelines and trouble lines',
     ],
-    dataDependency: 'Derived from parsed PGN headers and opening moves.',
+    dataDependency: 'Derived from parsed PGN headers and opening moves in Firestore.',
   },
   'ai-coach': {
-    plannedPhase: 'Phase 4 · Gemini Chess Coach',
+    plannedPhase: 'V1.3 · Gemini Chess Coach',
     capabilities: [
       'Natural-language post-game explanations grounded in Stockfish lines',
       'Personalized study priorities based on recurring tactical or positional leaks',
@@ -57,31 +50,18 @@ const FUTURE_ROADMAP_DETAILS: Record<
     dataDependency: 'Combines analyzed game history with server-side Gemini coaching.',
   },
   'progress-reports': {
-    plannedPhase: 'Phase 4 · Longitudinal Tracking',
+    plannedPhase: 'V1.3 · Longitudinal Tracking',
     capabilities: [
       'Weekly and monthly structured improvement digests',
       'Accuracy trendlines across Rapid, Blitz, and Bullet',
       'Milestone tracking against target rating goals',
     ],
-    dataDependency: 'Built from stored game analyses over time.',
-  },
-  rankings: {
-    plannedPhase: 'Phase 3 · Regional & Global Leaderboards',
-    capabilities: [
-      'Official Chess.com global leaderboards by time control',
-      'Bangladesh and country-level player rankings where Chess.com API data permits',
-      'Comparison against connected player ratings without fabricated ranks',
-    ],
-    dataDependency: 'Powered by Chess.com public leaderboards and country player endpoints.',
+    dataDependency: 'Built from stored game analyses and rating snapshots over time.',
   },
 };
 
-export function PlaceholderPage({
-  routeId,
-}: {
-  routeId: Exclude<NavRouteId, 'dashboard' | 'settings'>;
-}) {
-  const { setActiveRoute, connectedUsername, accountData } = useAppContext();
+export function PlaceholderPage({ routeId }: { routeId: FutureRouteId }) {
+  const { setActiveRoute, connectedUsername, accountData, totalImportedGames } = useAppContext();
   const nav = getNavItemById(routeId);
   const details = FUTURE_ROADMAP_DETAILS[routeId];
 
@@ -94,11 +74,12 @@ export function PlaceholderPage({
         </div>
 
         <h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-[#F3F5F7]">
-          {nav.label} is scheduled for a future phase
+          {nav.label} is scheduled for a future release
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-[#9CA3AF] leading-relaxed">
-          {nav.description}. Phase 1 establishes the application foundation, account connection,
-          and verified profile analytics before enabling this module.
+          {nav.description}. My Chess V1.1 already stores your Chess.com profile, ratings, and
+          imported PGN game history in Cloud Firestore so this module can build directly on your
+          synced dataset.
         </p>
 
         <div className="mt-6 pt-6 border-t border-slate-200 dark:border-[#252B36]">
@@ -129,7 +110,8 @@ export function PlaceholderPage({
                 <strong className="text-slate-800 dark:text-[#E5E7EB]">
                   {accountData.profile.username}
                 </strong>{' '}
-                · {accountData.archives.length} monthly archives ready for future import
+                · {totalImportedGames} games synced in Firestore ({accountData.archives.length}{' '}
+                archives)
               </span>
             ) : (
               <span>{details.dataDependency}</span>

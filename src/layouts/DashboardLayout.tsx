@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   FileText,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   RefreshCw,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import { NAVIGATION_SECTIONS, getNavItemById } from '../config/navigation';
 import { useAppContext } from '../context/AppContext';
-import type { NavRouteId } from '../types/chess';
+import { APP_VERSION, type NavRouteId } from '../types/chess';
 import { BrandLogo } from '../components/BrandLogo';
 
 const ROUTE_ICONS: Record<NavRouteId, typeof LayoutDashboard> = {
@@ -52,9 +53,16 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     connectedUsername,
     isRefreshing,
     refreshAccount,
+    authUser,
+    signOutUser,
   } = useAppContext();
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const currentNav = getNavItemById(activeRoute);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [authUser?.photoURL]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -145,9 +153,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           >
             <BrandLogo className="w-8 h-8 shrink-0" />
             {!sidebarCollapsed && (
-              <span className="font-display font-semibold text-base tracking-tight text-slate-900 dark:text-[#F3F5F7] whitespace-nowrap">
-                My Chess
-              </span>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-display font-semibold text-base tracking-tight text-slate-900 dark:text-[#F3F5F7] whitespace-nowrap">
+                  My Chess
+                </span>
+                <span className="text-[11px] font-mono-tabular text-slate-400 dark:text-[#6B7280]">
+                  {APP_VERSION}
+                </span>
+              </div>
             )}
           </button>
 
@@ -177,6 +190,72 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         )}
 
         {renderNavSections(sidebarCollapsed)}
+
+        {authUser && (
+          <div className="p-3 border-t border-slate-200 dark:border-[#252B36]">
+            {sidebarCollapsed ? (
+              <div className="flex flex-col items-center gap-2">
+                {authUser.photoURL && !avatarFailed ? (
+                  <img
+                    src={authUser.photoURL}
+                    alt={authUser.displayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-[#2A313D]"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center">
+                    {(authUser.displayName || 'MC').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-[#8B949E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {authUser.photoURL && !avatarFailed ? (
+                    <img
+                      src={authUser.photoURL}
+                      alt={authUser.displayName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-[#2A313D] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center shrink-0">
+                      {(authUser.displayName || 'MC').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-[#F3F5F7] truncate">
+                      {authUser.displayName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-[#8B949E] truncate">
+                      {authUser.email}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-[#8B949E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </aside>
 
       {/* Mobile Navigation Drawer */}
@@ -197,6 +276,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 <span className="font-display font-semibold text-base tracking-tight text-slate-900 dark:text-[#F3F5F7]">
                   My Chess
                 </span>
+                <span className="text-[11px] font-mono-tabular text-slate-400 dark:text-[#6B7280]">
+                  {APP_VERSION}
+                </span>
               </div>
               <button
                 type="button"
@@ -208,6 +290,29 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </button>
             </div>
             {renderNavSections(false)}
+            {authUser && (
+              <div className="p-4 border-t border-slate-200 dark:border-[#252B36] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-[#F3F5F7] truncate">
+                    {authUser.displayName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-[#8B949E] truncate">
+                    {authUser.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void signOutUser();
+                  }}
+                  className="h-9 px-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
           </aside>
         </div>
       )}

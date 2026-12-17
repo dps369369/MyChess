@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, Loader2, Search, UserCheck } from 'lucide-react';
 import { useChessAccount } from '../hooks/useChessAccount';
+import { DEFAULT_COUNTRY, DEFAULT_SUGGESTED_USERNAME } from '../types/chess';
 import { validateChessUsername } from '../utils/chessStats';
 
 interface ConnectAccountCardProps {
@@ -9,7 +10,7 @@ interface ConnectAccountCardProps {
   onCancel?: () => void;
 }
 
-const SAMPLE_PROFILES = ['hikaru', 'magnuscarlsen', 'gothamchess'];
+const SAMPLE_PROFILES = [DEFAULT_SUGGESTED_USERNAME, 'hikaru', 'magnuscarlsen'];
 
 export function ConnectAccountCard({
   mode = 'onboarding',
@@ -74,8 +75,9 @@ export function ConnectAccountCard({
           {mode === 'switch' ? 'Switch Chess.com Account' : 'Connect your Chess.com account'}
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-[#9CA3AF] leading-relaxed">
-          Enter any public Chess.com username to load live ratings, win/loss statistics, and
-          profile metrics. No password or Chess.com login is required.
+          Enter any public Chess.com username (for example, {DEFAULT_SUGGESTED_USERNAME}) to sync
+          your profile, ratings, and full game history. Default country: {DEFAULT_COUNTRY}. No
+          Chess.com password is required.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6" noValidate>
@@ -97,7 +99,7 @@ export function ConnectAccountCard({
                 name="username"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="e.g. hikaru"
+                placeholder={`e.g. ${DEFAULT_SUGGESTED_USERNAME}`}
                 value={usernameInput}
                 onChange={handleInputChange}
                 disabled={isLoading}

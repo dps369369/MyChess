@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "UserRoot": {
+      "title": "UserRoot",
+      "description": "Root ownership document for an authenticated My Chess user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appVersion": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "appVersion", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile stored at users/{uid}/profile/main.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "activeChessUsername": { "type": "string", "maxLength": 30 },
+        "defaultCountry": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "defaultCountry", "createdAt", "updatedAt"]
+    },
+    "ChessAccountDoc": {
+      "title": "ChessAccountDoc",
+      "description": "Connected Chess.com public account metadata and ratings at users/{uid}/chessAccounts/{username}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 30, "pattern": "^[a-z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "avatar": { "type": "string", "maxLength": 512 },
+        "title": { "type": "string", "maxLength": 16 },
+        "countryCode": { "type": "string", "maxLength": 16 },
+        "countryName": { "type": "string", "maxLength": 100 },
+        "profileUrl": { "type": "string", "maxLength": 256 },
+        "joined": { "type": "number" },
+        "lastOnline": { "type": "number" },
+        "archivesCount": { "type": "number" },
+        "rapidCurrent": { "type": "number" },
+        "rapidBest": { "type": "number" },
+        "rapidWins": { "type": "number" },
+        "rapidLosses": { "type": "number" },
+        "rapidDraws": { "type": "number" },
+        "blitzCurrent": { "type": "number" },
+        "blitzBest": { "type": "number" },
+        "blitzWins": { "type": "number" },
+        "blitzLosses": { "type": "number" },
+        "blitzDraws": { "type": "number" },
+        "bulletCurrent": { "type": "number" },
+        "bulletBest": { "type": "number" },
+        "bulletWins": { "type": "number" },
+        "bulletLosses": { "type": "number" },
+        "bulletDraws": { "type": "number" },
+        "dailyCurrent": { "type": "number" },
+        "dailyBest": { "type": "number" },
+        "dailyWins": { "type": "number" },
+        "dailyLosses": { "type": "number" },
+        "dailyDraws": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "archivesCount", "createdAt", "updatedAt"]
+    },
+    "ChessGameDoc": {
+      "title": "ChessGameDoc",
+      "description": "Imported Chess.com game record with PGN at users/{uid}/games/{gameId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chessUsername": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "archiveMonth": { "type": "string", "minLength": 7, "maxLength": 7 },
+        "url": { "type": "string", "maxLength": 256 },
+        "timeClass": { "type": "string", "enum": ["rapid", "blitz", "bullet", "daily", "other"] },
+        "timeControl": { "type": "string", "maxLength": 32 },
+        "rules": { "type": "string", "maxLength": 32 },
+        "rated": { "type": "boolean" },
+        "endTime": { "type": "number" },
+        "playerColor": { "type": "string", "enum": ["white", "black"] },
+        "playerRating": { "type": "number" },
+        "opponentUsername": { "type": "string", "maxLength": 64 },
+        "opponentRating": { "type": "number" },
+        "playerResult": { "type": "string", "enum": ["win", "loss", "draw"] },
+        "rawResult": { "type": "string", "maxLength": 48 },
+        "eco": { "type": "string", "maxLength": 256 },
+        "pgn": { "type": "string", "maxLength": 65536 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "gameId",
+        "chessUsername",
+        "archiveMonth",
+        "url",
+        "timeClass",
+        "rated",
+        "endTime",
+        "playerColor",
+        "playerRating",
+        "opponentUsername",
+        "opponentRating",
+        "playerResult",
+        "pgn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RatingSnapshotDoc": {
+      "title": "RatingSnapshotDoc",
+      "description": "Captured rating snapshot at users/{uid}/ratingHistory/{snapshotId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "snapshotId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chessUsername": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "rapid": { "type": "number" },
+        "blitz": { "type": "number" },
+        "bullet": { "type": "number" },
+        "daily": { "type": "number" },
+        "capturedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "snapshotId", "chessUsername", "dateKey", "capturedAt", "createdAt", "updatedAt"]
+    },
+    "RankingSnapshotDoc": {
+      "title": "RankingSnapshotDoc",
+      "description": "Verified ranking snapshot at users/{uid}/rankingHistory/{snapshotId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "snapshotId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chessUsername": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "mode": { "type": "string", "enum": ["rapid", "blitz", "bullet", "daily"] },
+        "scope": { "type": "string", "enum": ["global", "country"] },
+        "countryCode": { "type": "string", "maxLength": 16 },
+        "rank": { "type": "number" },
+        "totalPlayers": { "type": "number" },
+        "percentile": { "type": "number" },
+        "rating": { "type": "number" },
+        "capturedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "snapshotId",
+        "chessUsername",
+        "mode",
+        "scope",
+        "rank",
+        "rating",
+        "capturedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameAnalysisDoc": {
+      "title": "GameAnalysisDoc",
+      "description": "Reserved for V1.2+ Stockfish game analysis at users/{uid}/analysis/{gameId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "engine": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "gameId", "status", "createdAt", "updatedAt"]
+    },
+    "CoachingReportDoc": {
+      "title": "CoachingReportDoc",
+      "description": "Reserved for V1.3+ Gemini coaching reports at users/{uid}/coachingReports/{reportId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "reportId", "title", "createdAt", "updatedAt"]
+    },
+    "TrainingProgressDoc": {
+      "title": "TrainingProgressDoc",
+      "description": "Reserved for V1.3+ training progress at users/{uid}/trainingProgress/{recordId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "topic": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "recordId", "topic", "createdAt", "updatedAt"]
+    },
+    "UserPreferencesDoc": {
+      "title": "UserPreferencesDoc",
+      "description": "User preferences synced across devices at users/{uid}/settings/preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "defaultCountry": { "type": "string", "maxLength": 64 },
+        "autoSyncEnabled": { "type": "boolean" },
+        "syncIntervalMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "theme", "defaultCountry", "autoSyncEnabled", "syncIntervalMinutes", "createdAt", "updatedAt"]
+    },
+    "SyncStatusDoc": {
+      "title": "SyncStatusDoc",
+      "description": "Resumable import and incremental sync tracker at users/{uid}/syncStatus/main.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chessUsername": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["idle", "syncing", "paused", "completed", "error"] },
+        "totalArchives": { "type": "number" },
+        "completedArchivesCount": { "type": "number" },
+        "completedArchiveKeys": { "type": "array" },
+        "importedGamesCount": { "type": "number" },
+        "lastSyncedAt": { "type": "number" },
+        "lastImportedEndTime": { "type": "number" },
+        "lastError": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "chessUsername",
+        "status",
+        "totalArchives",
+        "completedArchivesCount",
+        "completedArchiveKeys",
+        "importedGamesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserRoot" },
+      "description": "Root user document anchoring subcollection ownership."
+    },
+    "/users/{uid}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document (docId: main)."
+    },
+    "/users/{uid}/chessAccounts/{username}": {
+      "schema": { "$ref": "#/entities/ChessAccountDoc" },
+      "description": "Connected Chess.com public account stats and profile metadata."
+    },
+    "/users/{uid}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/ChessGameDoc" },
+      "description": "Imported Chess.com games with full PGN and deduplicated gameId."
+    },
+    "/users/{uid}/ratingHistory/{snapshotId}": {
+      "schema": { "$ref": "#/entities/RatingSnapshotDoc" },
+      "description": "Historical rating snapshots across time controls."
+    },
+    "/users/{uid}/rankingHistory/{snapshotId}": {
+      "schema": { "$ref": "#/entities/RankingSnapshotDoc" },
+      "description": "Verified global and country ranking snapshots."
+    },
+    "/users/{uid}/analysis/{gameId}": {
+      "schema": { "$ref": "#/entities/GameAnalysisDoc" },
+      "description": "Future Stockfish analysis documents keyed by gameId."
+    },
+    "/users/{uid}/coachingReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CoachingReportDoc" },
+      "description": "Future Gemini coaching reports."
+    },
+    "/users/{uid}/trainingProgress/{recordId}": {
+      "schema": { "$ref": "#/entities/TrainingProgressDoc" },
+      "description": "Future training progress records."
+    },
+    "/users/{uid}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserPreferencesDoc" },
+      "description": "Synced user preferences (docId: preferences)."
+    },
+    "/users/{uid}/syncStatus/{docId}": {
+      "schema": { "$ref": "#/entities/SyncStatusDoc" },
+      "description": "Incremental and resumable sync state (docId: main)."
+    }
+  }
+}

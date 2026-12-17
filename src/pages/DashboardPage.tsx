@@ -5,6 +5,9 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { PerformanceOverview } from '../components/PerformanceOverview';
 import { ProfileOverviewCard } from '../components/ProfileOverviewCard';
 import { RatingCard } from '../components/RatingCard';
+import { RatingHistoryChart } from '../components/RatingHistoryChart';
+import { RecentGamesPanel } from '../components/RecentGamesPanel';
+import { SyncStatusPanel } from '../components/SyncStatusPanel';
 import { useChessAccount } from '../hooks/useChessAccount';
 import { formatLastOnline } from '../utils/chessStats';
 
@@ -76,11 +79,11 @@ export function DashboardPage() {
               aria-hidden="true"
             />
             <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-[#F3F5F7]">
-              Local Persistence
+              Cloud Firestore Sync
             </h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-[#9CA3AF] leading-relaxed">
-              Your connected account and recent API snapshots stay cached in your browser so
-              reloading never loses your session.
+              Your connected Chess.com profile, imported game history, PGNs, and preferences sync
+              automatically across desktop and mobile.
             </p>
           </div>
         </div>
@@ -143,9 +146,11 @@ export function DashboardPage() {
               {formatLastOnline(Math.floor(lastSyncedAt / 1000))}
             </span>
           </span>
-          <span>Account persists locally across reloads</span>
+          <span>Profile & games synced privately to Cloud Firestore</span>
         </div>
       )}
+
+      <SyncStatusPanel />
 
       {/* Rating Cards Grid */}
       <section aria-labelledby="ratings-section-heading">
@@ -164,7 +169,11 @@ export function DashboardPage() {
         </div>
       </section>
 
+      <RatingHistoryChart />
+
       <PerformanceOverview performance={performance} />
+
+      <RecentGamesPanel />
     </div>
   );
 }

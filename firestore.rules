@@ -1,0 +1,405 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidBaseTimestamps(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function preservesImmutableBase(uid) {
+      return incoming().uid == uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function userRootExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserRoot(data, uid) {
+      return data.keys().hasAll(['uid', 'appVersion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'appVersion', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'defaultCountry', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'activeChessUsername', 'defaultCountry', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && (!('activeChessUsername' in data) || (data.activeChessUsername is string && data.activeChessUsername.size() <= 30))
+        && data.defaultCountry is string && data.defaultCountry.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChessAccount(data, uid, username) {
+      return data.keys().hasAll(['uid', 'username', 'archivesCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'avatar', 'title', 'countryCode', 'countryName',
+          'profileUrl', 'joined', 'lastOnline', 'archivesCount',
+          'rapidCurrent', 'rapidBest', 'rapidWins', 'rapidLosses', 'rapidDraws',
+          'blitzCurrent', 'blitzBest', 'blitzWins', 'blitzLosses', 'blitzDraws',
+          'bulletCurrent', 'bulletBest', 'bulletWins', 'bulletLosses', 'bulletDraws',
+          'dailyCurrent', 'dailyBest', 'dailyWins', 'dailyLosses', 'dailyDraws',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.username == username
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 30 && data.username.matches('^[a-z0-9_\\-]+$')
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 512))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 16))
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 16))
+        && (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 100))
+        && (!('profileUrl' in data) || (data.profileUrl is string && data.profileUrl.size() <= 256))
+        && (!('joined' in data) || (data.joined is number && data.joined >= 0))
+        && (!('lastOnline' in data) || (data.lastOnline is number && data.lastOnline >= 0))
+        && data.archivesCount is number && data.archivesCount >= 0 && data.archivesCount <= 1000
+        && (!('rapidCurrent' in data) || (data.rapidCurrent is number && data.rapidCurrent >= 0 && data.rapidCurrent <= 5000))
+        && (!('rapidBest' in data) || (data.rapidBest is number && data.rapidBest >= 0 && data.rapidBest <= 5000))
+        && (!('rapidWins' in data) || (data.rapidWins is number && data.rapidWins >= 0))
+        && (!('rapidLosses' in data) || (data.rapidLosses is number && data.rapidLosses >= 0))
+        && (!('rapidDraws' in data) || (data.rapidDraws is number && data.rapidDraws >= 0))
+        && (!('blitzCurrent' in data) || (data.blitzCurrent is number && data.blitzCurrent >= 0 && data.blitzCurrent <= 5000))
+        && (!('blitzBest' in data) || (data.blitzBest is number && data.blitzBest >= 0 && data.blitzBest <= 5000))
+        && (!('blitzWins' in data) || (data.blitzWins is number && data.blitzWins >= 0))
+        && (!('blitzLosses' in data) || (data.blitzLosses is number && data.blitzLosses >= 0))
+        && (!('blitzDraws' in data) || (data.blitzDraws is number && data.blitzDraws >= 0))
+        && (!('bulletCurrent' in data) || (data.bulletCurrent is number && data.bulletCurrent >= 0 && data.bulletCurrent <= 5000))
+        && (!('bulletBest' in data) || (data.bulletBest is number && data.bulletBest >= 0 && data.bulletBest <= 5000))
+        && (!('bulletWins' in data) || (data.bulletWins is number && data.bulletWins >= 0))
+        && (!('bulletLosses' in data) || (data.bulletLosses is number && data.bulletLosses >= 0))
+        && (!('bulletDraws' in data) || (data.bulletDraws is number && data.bulletDraws >= 0))
+        && (!('dailyCurrent' in data) || (data.dailyCurrent is number && data.dailyCurrent >= 0 && data.dailyCurrent <= 5000))
+        && (!('dailyBest' in data) || (data.dailyBest is number && data.dailyBest >= 0 && data.dailyBest <= 5000))
+        && (!('dailyWins' in data) || (data.dailyWins is number && data.dailyWins >= 0))
+        && (!('dailyLosses' in data) || (data.dailyLosses is number && data.dailyLosses >= 0))
+        && (!('dailyDraws' in data) || (data.dailyDraws is number && data.dailyDraws >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChessGame(data, uid, gameId) {
+      return data.keys().hasAll([
+          'uid', 'gameId', 'chessUsername', 'archiveMonth', 'url', 'timeClass',
+          'rated', 'endTime', 'playerColor', 'playerRating', 'opponentUsername',
+          'opponentRating', 'playerResult', 'pgn', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'gameId', 'chessUsername', 'archiveMonth', 'url', 'timeClass',
+          'timeControl', 'rules', 'rated', 'endTime', 'playerColor', 'playerRating',
+          'opponentUsername', 'opponentRating', 'playerResult', 'rawResult', 'eco',
+          'pgn', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.gameId == gameId
+        && data.chessUsername is string && data.chessUsername.size() >= 2 && data.chessUsername.size() <= 30
+        && data.archiveMonth is string && data.archiveMonth.size() == 7 && data.archiveMonth.matches('^[0-9]{4}/[0-9]{2}$')
+        && data.url is string && data.url.size() <= 256
+        && data.timeClass in ['rapid', 'blitz', 'bullet', 'daily', 'other']
+        && (!('timeControl' in data) || (data.timeControl is string && data.timeControl.size() <= 32))
+        && (!('rules' in data) || (data.rules is string && data.rules.size() <= 32))
+        && data.rated is bool
+        && data.endTime is number && data.endTime >= 0
+        && data.playerColor in ['white', 'black']
+        && data.playerRating is number && data.playerRating >= 0 && data.playerRating <= 5000
+        && data.opponentUsername is string && data.opponentUsername.size() <= 64
+        && data.opponentRating is number && data.opponentRating >= 0 && data.opponentRating <= 5000
+        && data.playerResult in ['win', 'loss', 'draw']
+        && (!('rawResult' in data) || (data.rawResult is string && data.rawResult.size() <= 48))
+        && (!('eco' in data) || (data.eco is string && data.eco.size() <= 256))
+        && data.pgn is string && data.pgn.size() <= 65536
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRatingSnapshot(data, uid, snapshotId) {
+      return data.keys().hasAll(['uid', 'snapshotId', 'chessUsername', 'dateKey', 'capturedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'snapshotId', 'chessUsername', 'dateKey', 'rapid', 'blitz', 'bullet', 'daily', 'capturedAt', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.snapshotId == snapshotId
+        && data.chessUsername is string && data.chessUsername.size() >= 2 && data.chessUsername.size() <= 30
+        && data.dateKey is string && data.dateKey.size() <= 16
+        && (!('rapid' in data) || (data.rapid is number && data.rapid >= 0 && data.rapid <= 5000))
+        && (!('blitz' in data) || (data.blitz is number && data.blitz >= 0 && data.blitz <= 5000))
+        && (!('bullet' in data) || (data.bullet is number && data.bullet >= 0 && data.bullet <= 5000))
+        && (!('daily' in data) || (data.daily is number && data.daily >= 0 && data.daily <= 5000))
+        && data.capturedAt is number && data.capturedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRankingSnapshot(data, uid, snapshotId) {
+      return data.keys().hasAll(['uid', 'snapshotId', 'chessUsername', 'mode', 'scope', 'rank', 'rating', 'capturedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'snapshotId', 'chessUsername', 'mode', 'scope', 'countryCode', 'rank', 'totalPlayers', 'percentile', 'rating', 'capturedAt', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.snapshotId == snapshotId
+        && data.chessUsername is string && data.chessUsername.size() >= 2 && data.chessUsername.size() <= 30
+        && data.mode in ['rapid', 'blitz', 'bullet', 'daily']
+        && data.scope in ['global', 'country']
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 16))
+        && data.rank is number && data.rank >= 1
+        && (!('totalPlayers' in data) || (data.totalPlayers is number && data.totalPlayers >= 1))
+        && (!('percentile' in data) || (data.percentile is number && data.percentile >= 0 && data.percentile <= 100))
+        && data.rating is number && data.rating >= 0 && data.rating <= 5000
+        && data.capturedAt is number && data.capturedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameAnalysis(data, uid, gameId) {
+      return data.keys().hasAll(['uid', 'gameId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'gameId', 'status', 'engine', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.gameId == gameId
+        && data.status in ['pending', 'completed']
+        && (!('engine' in data) || (data.engine is string && data.engine.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachingReport(data, uid, reportId) {
+      return data.keys().hasAll(['uid', 'reportId', 'title', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'reportId', 'title', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.reportId == reportId
+        && data.title is string && data.title.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingProgress(data, uid, recordId) {
+      return data.keys().hasAll(['uid', 'recordId', 'topic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'recordId', 'topic', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.recordId == recordId
+        && data.topic is string && data.topic.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, uid) {
+      return data.keys().hasAll(['uid', 'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.theme in ['dark', 'light']
+        && data.defaultCountry is string && data.defaultCountry.size() <= 64
+        && data.autoSyncEnabled is bool
+        && data.syncIntervalMinutes is number && data.syncIntervalMinutes >= 5 && data.syncIntervalMinutes <= 1440
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncStatus(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'chessUsername', 'status', 'totalArchives', 'completedArchivesCount',
+          'completedArchiveKeys', 'importedGamesCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'chessUsername', 'status', 'totalArchives', 'completedArchivesCount',
+          'completedArchiveKeys', 'importedGamesCount', 'lastSyncedAt', 'lastImportedEndTime',
+          'lastError', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.chessUsername is string && data.chessUsername.size() <= 30
+        && data.status in ['idle', 'syncing', 'paused', 'completed', 'error']
+        && data.totalArchives is number && data.totalArchives >= 0 && data.totalArchives <= 1000
+        && data.completedArchivesCount is number && data.completedArchivesCount >= 0 && data.completedArchivesCount <= 1000
+        && data.completedArchiveKeys is list && data.completedArchiveKeys.size() <= 300
+        && (data.completedArchiveKeys.size() == 0 || (data.completedArchiveKeys[0] is string && data.completedArchiveKeys[0].size() == 7))
+        && data.importedGamesCount is number && data.importedGamesCount >= 0
+        && (!('lastSyncedAt' in data) || (data.lastSyncedAt is number && data.lastSyncedAt >= 0))
+        && (!('lastImportedEndTime' in data) || (data.lastImportedEndTime is number && data.lastImportedEndTime >= 0))
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if isVerifiedUser() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUserRoot(incoming(), uid) && hasValidBaseTimestamps(incoming());
+      allow update: if isValidId(uid) && isOwner(uid) && isValidUserRoot(incoming(), uid) && preservesImmutableBase(uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['appVersion', 'updatedAt']);
+      allow delete: if isValidId(uid) && isOwner(uid);
+
+      match /profile/{docId} {
+        allow get: if isValidId(uid) && docId == 'main' && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && docId == 'main' && isOwner(uid)
+          && isValidUserProfile(incoming(), uid) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && docId == 'main' && isOwner(uid)
+          && isValidUserProfile(incoming(), uid) && preservesImmutableBase(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'email', 'photoURL', 'activeChessUsername', 'defaultCountry', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && docId == 'main' && isOwner(uid);
+      }
+
+      match /chessAccounts/{username} {
+        allow get: if isValidId(uid) && isValidId(username) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(username) && isOwner(uid)
+          && isValidChessAccount(incoming(), uid, username) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(username) && isOwner(uid)
+          && isValidChessAccount(incoming(), uid, username) && preservesImmutableBase(uid)
+          && incoming().username == existing().username
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'avatar', 'title', 'countryCode', 'countryName', 'profileUrl',
+            'joined', 'lastOnline', 'archivesCount',
+            'rapidCurrent', 'rapidBest', 'rapidWins', 'rapidLosses', 'rapidDraws',
+            'blitzCurrent', 'blitzBest', 'blitzWins', 'blitzLosses', 'blitzDraws',
+            'bulletCurrent', 'bulletBest', 'bulletWins', 'bulletLosses', 'bulletDraws',
+            'dailyCurrent', 'dailyBest', 'dailyWins', 'dailyLosses', 'dailyDraws',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(username) && isOwner(uid);
+      }
+
+      match /games/{gameId} {
+        allow get: if isValidId(uid) && isValidId(gameId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(gameId) && isOwner(uid)
+          && isValidChessGame(incoming(), uid, gameId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(gameId) && isOwner(uid)
+          && isValidChessGame(incoming(), uid, gameId) && preservesImmutableBase(uid)
+          && incoming().gameId == existing().gameId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['pgn', 'eco', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(gameId) && isOwner(uid);
+      }
+
+      match /ratingHistory/{snapshotId} {
+        allow get: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid)
+          && isValidRatingSnapshot(incoming(), uid, snapshotId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid)
+          && isValidRatingSnapshot(incoming(), uid, snapshotId) && preservesImmutableBase(uid)
+          && incoming().snapshotId == existing().snapshotId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rapid', 'blitz', 'bullet', 'daily', 'capturedAt', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid);
+      }
+
+      match /rankingHistory/{snapshotId} {
+        allow get: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid)
+          && isValidRankingSnapshot(incoming(), uid, snapshotId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if false; // Verified ranking snapshots are append-only historical records
+        allow delete: if isValidId(uid) && isValidId(snapshotId) && isOwner(uid);
+      }
+
+      match /analysis/{gameId} {
+        allow get: if isValidId(uid) && isValidId(gameId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(gameId) && isOwner(uid)
+          && isValidGameAnalysis(incoming(), uid, gameId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(gameId) && isOwner(uid)
+          && isValidGameAnalysis(incoming(), uid, gameId) && preservesImmutableBase(uid)
+          && existing().status != 'completed'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'engine', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(gameId) && isOwner(uid);
+      }
+
+      match /coachingReports/{reportId} {
+        allow get: if isValidId(uid) && isValidId(reportId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(reportId) && isOwner(uid)
+          && isValidCoachingReport(incoming(), uid, reportId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(reportId) && isOwner(uid)
+          && isValidCoachingReport(incoming(), uid, reportId) && preservesImmutableBase(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(reportId) && isOwner(uid);
+      }
+
+      match /trainingProgress/{recordId} {
+        allow get: if isValidId(uid) && isValidId(recordId) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(recordId) && isOwner(uid)
+          && isValidTrainingProgress(incoming(), uid, recordId) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(recordId) && isOwner(uid)
+          && isValidTrainingProgress(incoming(), uid, recordId) && preservesImmutableBase(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(recordId) && isOwner(uid);
+      }
+
+      match /settings/{docId} {
+        allow get: if isValidId(uid) && docId == 'preferences' && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && docId == 'preferences' && isOwner(uid)
+          && isValidUserPreferences(incoming(), uid) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && docId == 'preferences' && isOwner(uid)
+          && isValidUserPreferences(incoming(), uid) && preservesImmutableBase(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && docId == 'preferences' && isOwner(uid);
+      }
+
+      match /syncStatus/{docId} {
+        allow get: if isValidId(uid) && docId == 'main' && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && docId == 'main' && isOwner(uid)
+          && isValidSyncStatus(incoming(), uid) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && docId == 'main' && isOwner(uid)
+          && isValidSyncStatus(incoming(), uid) && preservesImmutableBase(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'chessUsername', 'status', 'totalArchives', 'completedArchivesCount',
+            'completedArchiveKeys', 'importedGamesCount', 'lastSyncedAt',
+            'lastImportedEndTime', 'lastError', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && docId == 'main' && isOwner(uid);
+      }
+    }
+  }
+}

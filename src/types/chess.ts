@@ -1,3 +1,8 @@
+export const APP_VERSION = 'V1.1';
+export const DEFAULT_SUGGESTED_USERNAME = 'LegendaryDPS';
+export const DEFAULT_COUNTRY = 'Bangladesh';
+export const DEFAULT_SYNC_INTERVAL_MINUTES = 15;
+
 export type ThemeMode = 'dark' | 'light';
 
 export type NavRouteId =
@@ -12,6 +17,18 @@ export type NavRouteId =
   | 'settings';
 
 export type GameFormatKey = 'chess_rapid' | 'chess_blitz' | 'chess_bullet' | 'chess_daily';
+
+export type GameTimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily' | 'other';
+
+export type FirebaseConnectionStatus = 'connecting' | 'connected' | 'offline' | 'error';
+
+export interface AuthUserSummary {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL: string | null;
+  emailVerified: boolean;
+}
 
 export interface ChessComProfile {
   player_id?: number;
@@ -135,16 +152,139 @@ export interface ChessApiError {
   message: string;
 }
 
-// Future-phase extension contracts (Phase 2+)
+// V1.1 Game & PGN Models
+export interface ChessComRawPlayerSide {
+  rating?: number;
+  result?: string;
+  username?: string;
+  uuid?: string;
+}
+
+export interface ChessComRawGame {
+  url?: string;
+  pgn?: string;
+  time_control?: string;
+  end_time?: number;
+  rated?: boolean;
+  uuid?: string;
+  time_class?: string;
+  rules?: string;
+  eco?: string;
+  white?: ChessComRawPlayerSide;
+  black?: ChessComRawPlayerSide;
+}
+
+export interface StoredChessGame {
+  uid: string;
+  gameId: string;
+  chessUsername: string;
+  archiveMonth: string;
+  url: string;
+  timeClass: GameTimeClass;
+  timeControl?: string;
+  rules?: string;
+  rated: boolean;
+  endTime: number;
+  playerColor: 'white' | 'black';
+  playerRating: number;
+  opponentUsername: string;
+  opponentRating: number;
+  playerResult: 'win' | 'loss' | 'draw';
+  rawResult?: string;
+  eco?: string;
+  pgn: string;
+}
+
+export interface RatingSnapshot {
+  uid: string;
+  snapshotId: string;
+  chessUsername: string;
+  dateKey: string;
+  rapid?: number;
+  blitz?: number;
+  bullet?: number;
+  daily?: number;
+  capturedAt: number;
+}
+
+export interface RankingSnapshot {
+  uid: string;
+  snapshotId: string;
+  chessUsername: string;
+  mode: 'rapid' | 'blitz' | 'bullet' | 'daily';
+  scope: 'global' | 'country';
+  countryCode?: string;
+  rank: number;
+  totalPlayers?: number;
+  percentile?: number;
+  rating: number;
+  capturedAt: number;
+}
+
+export interface SyncStatusState {
+  uid: string;
+  chessUsername: string;
+  status: 'idle' | 'syncing' | 'paused' | 'completed' | 'error';
+  totalArchives: number;
+  completedArchivesCount: number;
+  completedArchiveKeys: string[];
+  importedGamesCount: number;
+  lastSyncedAt?: number;
+  lastImportedEndTime?: number;
+  lastError?: string;
+  currentArchiveLabel?: string;
+}
+
+export interface UserPreferences {
+  uid: string;
+  theme: ThemeMode;
+  defaultCountry: string;
+  autoSyncEnabled: boolean;
+  syncIntervalMinutes: number;
+}
+
+// Modular Ranking Service Types
+export interface LeaderboardEntry {
+  username: string;
+  score: number;
+  rank: number;
+  countryCode?: string;
+}
+
+export interface LeaderboardPageResponse {
+  page: number;
+  totalPages: number;
+  totalPlayers?: number;
+  entries: LeaderboardEntry[];
+}
+
+export interface RankingLookupResult {
+  status: 'verified' | 'unavailable';
+  mode: 'rapid' | 'blitz' | 'bullet' | 'daily';
+  scope: 'global' | 'country';
+  countryCode?: string;
+  rank: number | null;
+  totalPlayers: number | null;
+  percentile: number | null;
+  rating: number | null;
+  deltaFromPrevious: number | null;
+  displayLabel: string;
+  reason?: string;
+  capturedAt: number | null;
+}
+
+export interface RatingHistoryChartPoint {
+  label: string;
+  timestamp: number;
+  rapid?: number;
+  blitz?: number;
+  bullet?: number;
+  daily?: number;
+}
+
+// Future-phase extension contracts (V1.2+)
 export interface FutureStockfishConfig {
   depth: number;
   threads: number;
   multiPv: number;
-}
-
-export interface FutureImportedArchive {
-  archiveUrl: string;
-  yearMonth: string;
-  importedAt: number;
-  gameCount: number;
 }

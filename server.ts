@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const CHESS_COM_BASE = 'https://api.chess.com/pub';
-const USER_AGENT = 'MyChessAnalytics/1.0 (Personal Chess Analytics Web App)';
+const USER_AGENT = 'MyChessAnalytics/1.1 (Personal Chess Analytics Web App)';
 
 const countryCache = new Map<string, { code: string; name: string }>();
 
@@ -19,7 +19,7 @@ interface UpstreamFetchResult<T> {
   data?: T;
 }
 
-async function fetchChessComJson<T>(url: string, timeoutMs = 10000): Promise<UpstreamFetchResult<T>> {
+async function fetchChessComJson<T>(url: string, timeoutMs = 12000): Promise<UpstreamFetchResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -55,7 +55,6 @@ async function resolveCountry(countryUrl?: string): Promise<{ code: string | nul
     return { code: cached.code, name: cached.name };
   }
 
-  // Only allow official Chess.com country endpoint URLs
   if (!countryUrl.startsWith(`${CHESS_COM_BASE}/country/`)) {
     return { code: fallbackCode, name: null };
   }
@@ -78,7 +77,7 @@ async function createServer() {
   app.use(express.json());
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', version: 'V1.1' });
   });
 
   app.get('/api/chess/player/:username', async (req: Request, res: Response) => {
@@ -144,6 +143,50 @@ async function createServer() {
       archives,
       country,
       fetchedAt: Date.now(),
+    });
+  });
+
+  // Strict server-side proxy for Chess.com monthly game archives (prevents SSRF via regex allowlist)
+  app.get('/api/chess/player/:username/games/:year/:month', async (req: Request, res: Response) => {
+    const rawUsername = String(req.params.username ?? '').trim();
+    const year = String(req.params.year ?? '').trim();
+    const month = String(req.params.month ?? '').trim();
+
+    if (!/^[a-zA-Z0-9_-]{2,30}$/.test(rawUsername)) {
+      res.status(400).json({ code: 'INVALID_USERNAME', error: 'Invalid Chess.com username.' });
+      return;
+    }
+    if (!/^(200[7-9]|20[1-9]\d)$/.test(year) || !/^(0[1-9]|1[0-2])$/.test(month)) {
+      res.status(400).json({ code: 'INVALID_ARCHIVE', error: 'Invalid archive year or month.' });
+      return;
+    }
+
+    const normalized = encodeURIComponent(rawUsername.toLowerCase());
+    const archiveUrl = `${CHESS_COM_BASE}/player/${normalized}/games/${year}/${month}`;
+    const result = await fetchChessComJson<{ games?: unknown[] }>(archiveUrl, 15000);
+
+    if (!result.ok) {
+      if (result.status === 404) {
+        res.json({ archiveMonth: `${year}/${month}`, games: [] });
+        return;
+      }
+      if (result.status === 429) {
+        res.status(429).json({
+          code: 'RATE_LIMITED',
+          error: 'Chess.com archive API rate limit reached. Retrying shortly.',
+        });
+        return;
+      }
+      res.status(502).json({
+        code: 'UPSTREAM_ERROR',
+        error: `Unable to fetch archive ${year}/${month} from Chess.com.`,
+      });
+      return;
+    }
+
+    res.json({
+      archiveMonth: `${year}/${month}`,
+      games: Array.isArray(result.data?.games) ? result.data.games : [],
     });
   });
 
