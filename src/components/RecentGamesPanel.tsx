@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight, ExternalLink, FileCode2 } from 'lucide-react';
+import { ArrowRight, ExternalLink, FileCode2, Play } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { StoredChessGame } from '../types/chess';
 import { formatUnixDate } from '../utils/chessStats';
 import { PgnViewerModal } from './PgnViewerModal';
 
 export function RecentGamesPanel() {
-  const { recentGames, totalImportedGames, setActiveRoute } = useAppContext();
+  const { recentGames, totalImportedGames, setActiveRoute, openGameInReplay } = useAppContext();
   const [selectedGame, setSelectedGame] = useState<StoredChessGame | null>(null);
 
   return (
@@ -48,7 +48,7 @@ export function RecentGamesPanel() {
                 <th className="py-3 px-4">Result</th>
                 <th className="py-3 px-4 text-right">Rating</th>
                 <th className="py-3 px-4 text-right">Date</th>
-                <th className="py-3 px-5 text-right">PGN</th>
+                <th className="py-3 px-5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1E242E] text-sm">
@@ -89,7 +89,16 @@ export function RecentGamesPanel() {
                     {formatUnixDate(game.endTime)}
                   </td>
                   <td className="py-3 px-5 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openGameInReplay(game)}
+                        aria-label={`Replay game against ${game.opponentUsername}`}
+                        className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                        <span>Replay</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setSelectedGame(game)}

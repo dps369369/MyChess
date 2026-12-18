@@ -3,8 +3,10 @@ import { AuthGateScreen } from './components/AuthGateScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppProvider, useAppContext } from './context/AppContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GameHistoryPage } from './pages/GameHistoryPage';
+import { GameReplayPage } from './pages/GameReplayPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { RankingsPage } from './pages/RankingsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -15,14 +17,17 @@ function AppRoutes() {
   switch (activeRoute) {
     case 'dashboard':
       return <DashboardPage />;
+    case 'game-replay':
+      return <GameReplayPage />;
     case 'game-history':
       return <GameHistoryPage />;
+    case 'performance':
+      return <AnalyticsPage />;
     case 'rankings':
       return <RankingsPage />;
     case 'settings':
       return <SettingsPage />;
     case 'game-review':
-    case 'performance':
     case 'openings':
     case 'ai-coach':
     case 'progress-reports':

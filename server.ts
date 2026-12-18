@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const CHESS_COM_BASE = 'https://api.chess.com/pub';
-const USER_AGENT = 'MyChessAnalytics/1.1 (Personal Chess Analytics Web App)';
+const USER_AGENT = 'MyChessAnalytics/1.3 (Personal Chess Analytics Web App)';
 
 const countryCache = new Map<string, { code: string; name: string }>();
 
@@ -77,7 +77,7 @@ async function createServer() {
   app.use(express.json());
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', version: 'V1.1' });
+    res.json({ status: 'ok', version: 'V1.3' });
   });
 
   app.get('/api/chess/player/:username', async (req: Request, res: Response) => {

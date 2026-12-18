@@ -170,7 +170,11 @@ service cloud.firestore {
 
     function isValidRankingSnapshot(data, uid, snapshotId) {
       return data.keys().hasAll(['uid', 'snapshotId', 'chessUsername', 'mode', 'scope', 'rank', 'rating', 'capturedAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'snapshotId', 'chessUsername', 'mode', 'scope', 'countryCode', 'rank', 'totalPlayers', 'percentile', 'rating', 'capturedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'snapshotId', 'chessUsername', 'mode', 'scope', 'countryCode',
+          'rank', 'totalPlayers', 'percentile', 'rating', 'source', 'verificationStatus',
+          'capturedAt', 'createdAt', 'updatedAt'
+        ])
         && data.uid == uid
         && data.snapshotId == snapshotId
         && data.chessUsername is string && data.chessUsername.size() >= 2 && data.chessUsername.size() <= 30
@@ -181,6 +185,8 @@ service cloud.firestore {
         && (!('totalPlayers' in data) || (data.totalPlayers is number && data.totalPlayers >= 1))
         && (!('percentile' in data) || (data.percentile is number && data.percentile >= 0 && data.percentile <= 100))
         && data.rating is number && data.rating >= 0 && data.rating <= 5000
+        && (!('source' in data) || (data.source is string && data.source.size() <= 32 && data.source in ['automa', 'chesscom_api', 'manual_verified', 'unknown']))
+        && (!('verificationStatus' in data) || (data.verificationStatus is string && data.verificationStatus in ['verified', 'unverified']))
         && data.capturedAt is number && data.capturedAt >= 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -219,12 +225,60 @@ service cloud.firestore {
 
     function isValidUserPreferences(data, uid) {
       return data.keys().hasAll(['uid', 'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes',
+          'defaultAnalyticsMode', 'defaultDateRange', 'opponentRatingThreshold',
+          'cacheAnalyticsSummary', 'boardTheme', 'pieceStyle', 'showCoordinates',
+          'highlightLastMove', 'animateMoves', 'soundEnabled', 'playbackSpeed',
+          'createdAt', 'updatedAt'
+        ])
         && data.uid == uid
         && data.theme in ['dark', 'light']
         && data.defaultCountry is string && data.defaultCountry.size() <= 64
         && data.autoSyncEnabled is bool
         && data.syncIntervalMinutes is number && data.syncIntervalMinutes >= 5 && data.syncIntervalMinutes <= 1440
+        && (!('defaultAnalyticsMode' in data) || (data.defaultAnalyticsMode is string && data.defaultAnalyticsMode in ['all', 'rapid', 'blitz', 'bullet', 'daily']))
+        && (!('defaultDateRange' in data) || (data.defaultDateRange is string && data.defaultDateRange in ['today', '7d', '30d', '90d', 'this_month', 'this_year', 'all_time']))
+        && (!('opponentRatingThreshold' in data) || (data.opponentRatingThreshold is number && data.opponentRatingThreshold >= 10 && data.opponentRatingThreshold <= 1000))
+        && (!('cacheAnalyticsSummary' in data) || data.cacheAnalyticsSummary is bool)
+        && (!('boardTheme' in data) || (data.boardTheme is string && data.boardTheme in ['chesscom_green', 'walnut_wood', 'slate_blue', 'tournament_emerald']))
+        && (!('pieceStyle' in data) || (data.pieceStyle is string && data.pieceStyle in ['neo', 'classic', 'minimal']))
+        && (!('showCoordinates' in data) || data.showCoordinates is bool)
+        && (!('highlightLastMove' in data) || data.highlightLastMove is bool)
+        && (!('animateMoves' in data) || data.animateMoves is bool)
+        && (!('soundEnabled' in data) || data.soundEnabled is bool)
+        && (!('playbackSpeed' in data) || (data.playbackSpeed is number && data.playbackSpeed in [0.5, 1, 1.5, 2]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalyticsSummary(data, uid, username) {
+      return data.keys().hasAll(['uid', 'chessUsername', 'totalImportedGames', 'computedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'chessUsername', 'totalImportedGames', 'lastGameEndTime',
+          'rapidGames', 'rapidWins', 'blitzGames', 'blitzWins',
+          'bulletGames', 'bulletWins', 'dailyGames', 'dailyWins',
+          'currentStreakType', 'currentStreakCount', 'longestWinStreak', 'longestLossStreak',
+          'computedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.chessUsername == username
+        && data.chessUsername is string && data.chessUsername.size() >= 2 && data.chessUsername.size() <= 30 && data.chessUsername.matches('^[a-z0-9_\\-]+$')
+        && data.totalImportedGames is number && data.totalImportedGames >= 0
+        && (!('lastGameEndTime' in data) || (data.lastGameEndTime is number && data.lastGameEndTime >= 0))
+        && (!('rapidGames' in data) || (data.rapidGames is number && data.rapidGames >= 0))
+        && (!('rapidWins' in data) || (data.rapidWins is number && data.rapidWins >= 0))
+        && (!('blitzGames' in data) || (data.blitzGames is number && data.blitzGames >= 0))
+        && (!('blitzWins' in data) || (data.blitzWins is number && data.blitzWins >= 0))
+        && (!('bulletGames' in data) || (data.bulletGames is number && data.bulletGames >= 0))
+        && (!('bulletWins' in data) || (data.bulletWins is number && data.bulletWins >= 0))
+        && (!('dailyGames' in data) || (data.dailyGames is number && data.dailyGames >= 0))
+        && (!('dailyWins' in data) || (data.dailyWins is number && data.dailyWins >= 0))
+        && (!('currentStreakType' in data) || (data.currentStreakType is string && data.currentStreakType in ['win', 'loss', 'draw', 'none']))
+        && (!('currentStreakCount' in data) || (data.currentStreakCount is number && data.currentStreakCount >= 0))
+        && (!('longestWinStreak' in data) || (data.longestWinStreak is number && data.longestWinStreak >= 0))
+        && (!('longestLossStreak' in data) || (data.longestLossStreak is number && data.longestLossStreak >= 0))
+        && data.computedAt is number && data.computedAt >= 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -380,9 +434,32 @@ service cloud.firestore {
         allow update: if isValidId(uid) && docId == 'preferences' && isOwner(uid)
           && isValidUserPreferences(incoming(), uid) && preservesImmutableBase(uid)
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes', 'updatedAt'
+            'theme', 'defaultCountry', 'autoSyncEnabled', 'syncIntervalMinutes',
+            'defaultAnalyticsMode', 'defaultDateRange', 'opponentRatingThreshold',
+            'cacheAnalyticsSummary', 'boardTheme', 'pieceStyle', 'showCoordinates',
+            'highlightLastMove', 'animateMoves', 'soundEnabled', 'playbackSpeed',
+            'updatedAt'
           ]);
         allow delete: if isValidId(uid) && docId == 'preferences' && isOwner(uid);
+      }
+
+      match /analyticsCache/{username} {
+        allow get: if isValidId(uid) && isValidId(username) && isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(username) && isOwner(uid)
+          && isValidAnalyticsSummary(incoming(), uid, username) && hasValidBaseTimestamps(incoming())
+          && userRootExists(uid);
+        allow update: if isValidId(uid) && isValidId(username) && isOwner(uid)
+          && isValidAnalyticsSummary(incoming(), uid, username) && preservesImmutableBase(uid)
+          && incoming().chessUsername == existing().chessUsername
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalImportedGames', 'lastGameEndTime',
+            'rapidGames', 'rapidWins', 'blitzGames', 'blitzWins',
+            'bulletGames', 'bulletWins', 'dailyGames', 'dailyWins',
+            'currentStreakType', 'currentStreakCount', 'longestWinStreak', 'longestLossStreak',
+            'computedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(username) && isOwner(uid);
       }
 
       match /syncStatus/{docId} {

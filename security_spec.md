@@ -1,7 +1,7 @@
-# My Chess V1.1 — Security Specification
+# My Chess V1.2 — Security Specification
 
 ## 1. Data Invariants
-1. Every document under `/users/{uid}` and its subcollections (`profile`, `chessAccounts`, `games`, `ratingHistory`, `rankingHistory`, `analysis`, `coachingReports`, `trainingProgress`, `settings`, `syncStatus`) belongs strictly to the authenticated, email-verified user whose `request.auth.uid == uid`.
+1. Every document under `/users/{uid}` and its subcollections (`profile`, `chessAccounts`, `games`, `ratingHistory`, `rankingHistory`, `analysis`, `coachingReports`, `trainingProgress`, `settings`, `analyticsCache`, `syncStatus`) belongs strictly to the authenticated, email-verified user whose `request.auth.uid == uid`.
 2. Unauthenticated users and users with `email_verified != true` have zero read or write access to any Firestore path.
 3. No document may be created without `uid == request.auth.uid` and `createdAt == request.time`, `updatedAt == request.time`.
 4. Immutable ownership (`uid`) and `createdAt` cannot change on update; `updatedAt` must equal `request.time`.

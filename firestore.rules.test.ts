@@ -24,6 +24,7 @@ test('firestore.rules covers every collection defined in firebase-blueprint.json
     'match /coachingReports/{reportId}',
     'match /trainingProgress/{recordId}',
     'match /settings/{docId}',
+    'match /analyticsCache/{username}',
     'match /syncStatus/{docId}',
   ];
 

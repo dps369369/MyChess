@@ -3,7 +3,10 @@ import { getNavItemById } from '../config/navigation';
 import { useAppContext } from '../context/AppContext';
 import type { NavRouteId } from '../types/chess';
 
-type FutureRouteId = Exclude<NavRouteId, 'dashboard' | 'game-history' | 'rankings' | 'settings'>;
+type FutureRouteId = Exclude<
+  NavRouteId,
+  'dashboard' | 'game-replay' | 'game-history' | 'performance' | 'rankings' | 'settings'
+>;
 
 const FUTURE_ROADMAP_DETAILS: Record<
   FutureRouteId,
@@ -14,25 +17,16 @@ const FUTURE_ROADMAP_DETAILS: Record<
   }
 > = {
   'game-review': {
-    plannedPhase: 'V1.2 · Engine Integration',
+    plannedPhase: 'V1.4–V1.5 · Stockfish Engine & Move Review',
     capabilities: [
       'Client/server Stockfish evaluation per half-move',
       'Move quality classification (Brilliant, Best, Inaccuracy, Mistake, Blunder)',
-      'Interactive board replay with evaluation bar and best-line suggestions',
+      'Evaluation bar and best-line engine suggestions built onto Game Replay',
     ],
     dataDependency: 'Uses your imported PGN game history stored in Cloud Firestore.',
   },
-  performance: {
-    plannedPhase: 'V1.2 · Deep Analytics',
-    capabilities: [
-      'Rating progression over custom time windows',
-      'White vs Black win-rate and accuracy splits',
-      'Time-management and endgame conversion metrics',
-    ],
-    dataDependency: 'Aggregated from your imported game archives and future engine evaluations.',
-  },
   openings: {
-    plannedPhase: 'V1.2 · Opening Repertoire',
+    plannedPhase: 'V1.6 · Opening Repertoire Explorer',
     capabilities: [
       'ECO opening tree grouped by White and Black repertoires',
       'Win/draw/loss rates and average centipawn loss per opening',
@@ -41,7 +35,7 @@ const FUTURE_ROADMAP_DETAILS: Record<
     dataDependency: 'Derived from parsed PGN headers and opening moves in Firestore.',
   },
   'ai-coach': {
-    plannedPhase: 'V1.3 · Gemini Chess Coach',
+    plannedPhase: 'V1.8 · Gemini Chess Coach',
     capabilities: [
       'Natural-language post-game explanations grounded in Stockfish lines',
       'Personalized study priorities based on recurring tactical or positional leaks',
@@ -50,7 +44,7 @@ const FUTURE_ROADMAP_DETAILS: Record<
     dataDependency: 'Combines analyzed game history with server-side Gemini coaching.',
   },
   'progress-reports': {
-    plannedPhase: 'V1.3 · Longitudinal Tracking',
+    plannedPhase: 'V1.7 · Longitudinal Training Reports',
     capabilities: [
       'Weekly and monthly structured improvement digests',
       'Accuracy trendlines across Rapid, Blitz, and Bullet',
@@ -77,9 +71,9 @@ export function PlaceholderPage({ routeId }: { routeId: FutureRouteId }) {
           {nav.label} is scheduled for a future release
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-[#9CA3AF] leading-relaxed">
-          {nav.description}. My Chess V1.1 already stores your Chess.com profile, ratings, and
-          imported PGN game history in Cloud Firestore so this module can build directly on your
-          synced dataset.
+          {nav.description}. My Chess V1.3 already stores your Chess.com profile, ratings,
+          analytics cache, and interactive PGN game history in Cloud Firestore so this module can
+          build directly on your synced dataset.
         </p>
 
         <div className="mt-6 pt-6 border-t border-slate-200 dark:border-[#252B36]">

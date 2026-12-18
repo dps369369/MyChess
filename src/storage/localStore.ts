@@ -1,4 +1,10 @@
-import type { CachedAccountEntry, ChessAccountPayload, ThemeMode } from '../types/chess';
+import {
+  DEFAULT_BOARD_SETTINGS,
+  type BoardCustomizationSettings,
+  type CachedAccountEntry,
+  type ChessAccountPayload,
+  type ThemeMode,
+} from '../types/chess';
 
 const KEYS = {
   THEME: 'my_chess_theme_v1',
@@ -6,6 +12,7 @@ const KEYS = {
   CONNECTED_USER: 'my_chess_connected_user_v1',
   SAVED_USERS: 'my_chess_saved_users_v1',
   ACCOUNT_CACHE: 'my_chess_cache_v1',
+  BOARD_SETTINGS: 'my_chess_board_settings_v1',
 } as const;
 
 export const DEFAULT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -49,6 +56,58 @@ export function loadSidebarCollapsed(): boolean {
 
 export function saveSidebarCollapsed(collapsed: boolean): void {
   safeSetItem(KEYS.SIDEBAR_COLLAPSED, collapsed ? 'true' : 'false');
+}
+
+export function loadBoardSettings(): BoardCustomizationSettings {
+  const raw = safeGetItem(KEYS.BOARD_SETTINGS);
+  if (!raw) return { ...DEFAULT_BOARD_SETTINGS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<BoardCustomizationSettings>;
+    return {
+      boardTheme:
+        parsed.boardTheme === 'chesscom_green' ||
+        parsed.boardTheme === 'walnut_wood' ||
+        parsed.boardTheme === 'slate_blue' ||
+        parsed.boardTheme === 'tournament_emerald'
+          ? parsed.boardTheme
+          : DEFAULT_BOARD_SETTINGS.boardTheme,
+      pieceStyle:
+        parsed.pieceStyle === 'neo' ||
+        parsed.pieceStyle === 'classic' ||
+        parsed.pieceStyle === 'minimal'
+          ? parsed.pieceStyle
+          : DEFAULT_BOARD_SETTINGS.pieceStyle,
+      showCoordinates:
+        typeof parsed.showCoordinates === 'boolean'
+          ? parsed.showCoordinates
+          : DEFAULT_BOARD_SETTINGS.showCoordinates,
+      highlightLastMove:
+        typeof parsed.highlightLastMove === 'boolean'
+          ? parsed.highlightLastMove
+          : DEFAULT_BOARD_SETTINGS.highlightLastMove,
+      animateMoves:
+        typeof parsed.animateMoves === 'boolean'
+          ? parsed.animateMoves
+          : DEFAULT_BOARD_SETTINGS.animateMoves,
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean'
+          ? parsed.soundEnabled
+          : DEFAULT_BOARD_SETTINGS.soundEnabled,
+      playbackSpeed:
+        parsed.playbackSpeed === 0.5 ||
+        parsed.playbackSpeed === 1 ||
+        parsed.playbackSpeed === 1.5 ||
+        parsed.playbackSpeed === 2
+          ? parsed.playbackSpeed
+          : DEFAULT_BOARD_SETTINGS.playbackSpeed,
+    };
+  } catch {
+    return { ...DEFAULT_BOARD_SETTINGS };
+  }
+}
+
+export function saveBoardSettings(settings: BoardCustomizationSettings): void {
+  safeSetItem(KEYS.BOARD_SETTINGS, JSON.stringify(settings));
 }
 
 export function loadConnectedUsername(): string | null {

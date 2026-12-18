@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
   Database,
   Globe,
+  Grid2x2,
   LogOut,
   Moon,
   RefreshCw,
@@ -13,9 +15,20 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { BOARD_THEMES } from '../components/ChessPieceStyles';
 import { ConnectAccountCard } from '../components/ConnectAccountCard';
 import { useAppContext } from '../context/AppContext';
-import { APP_VERSION, DEFAULT_COUNTRY, DEFAULT_SYNC_INTERVAL_MINUTES } from '../types/chess';
+import {
+  APP_VERSION,
+  DEFAULT_COUNTRY,
+  DEFAULT_OPPONENT_RATING_THRESHOLD,
+  DEFAULT_SYNC_INTERVAL_MINUTES,
+  type AnalyticsDateRangePreset,
+  type AnalyticsModeFilter,
+  type BoardThemeId,
+  type PieceStyleId,
+  type PlaybackSpeedOption,
+} from '../types/chess';
 import { formatLastOnline } from '../utils/chessStats';
 
 export function SettingsPage() {
@@ -27,6 +40,8 @@ export function SettingsPage() {
     signOutUser,
     preferences,
     updatePreferences,
+    boardSettings,
+    updateBoardSettings,
     connectedUsername,
     savedAccounts,
     lastSyncedAt,
@@ -228,6 +243,224 @@ export function SettingsPage() {
                 <span>{savedNotice ? 'Saved' : 'Save'}</span>
               </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Board & Replay Preferences */}
+      <section
+        aria-labelledby="settings-board-heading"
+        className="rounded-xl border border-slate-200 dark:border-[#252B36] bg-white dark:bg-[#13171D] p-6 space-y-5"
+      >
+        <div className="flex items-start gap-3">
+          <Grid2x2 className="w-5 h-5 text-emerald-500 mt-0.5 shrink-0" aria-hidden="true" />
+          <div>
+            <h2
+              id="settings-board-heading"
+              className="text-base font-semibold text-slate-900 dark:text-[#F3F5F7]"
+            >
+              Chessboard & Replay Customization
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-[#9CA3AF]">
+              Customize board square colors, piece styles, move highlights, audio, and playback speed.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <p className="text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-2">
+              Board Color Theme
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
+                const pal = BOARD_THEMES[id];
+                const active = boardSettings.boardTheme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => void updateBoardSettings({ boardTheme: id })}
+                    className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center gap-2 cursor-pointer ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                        : 'border-slate-200 dark:border-[#2A313D] text-slate-700 dark:text-[#D1D5DB]'
+                    }`}
+                  >
+                    <span className="inline-flex rounded-xs overflow-hidden border border-black/15 shrink-0">
+                      <span className="w-3 h-3" style={{ backgroundColor: pal.lightSquare }} />
+                      <span className="w-3 h-3" style={{ backgroundColor: pal.darkSquare }} />
+                    </span>
+                    <span className="truncate">{pal.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label
+                htmlFor="settings-piece-style"
+                className="block text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-1.5"
+              >
+                Piece Style
+              </label>
+              <select
+                id="settings-piece-style"
+                value={boardSettings.pieceStyle}
+                onChange={(e) =>
+                  void updateBoardSettings({ pieceStyle: e.target.value as PieceStyleId })
+                }
+                className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-[#2A313D] bg-slate-50 dark:bg-[#0B0E11] text-sm text-slate-900 dark:text-[#F3F5F7] cursor-pointer"
+              >
+                <option value="neo">Neo (Modern Chess.com Style)</option>
+                <option value="classic">Classic Staunton</option>
+                <option value="minimal">Minimalist Geometric</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-playback-speed"
+                className="block text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-1.5"
+              >
+                Default Replay Speed
+              </label>
+              <select
+                id="settings-playback-speed"
+                value={boardSettings.playbackSpeed}
+                onChange={(e) =>
+                  void updateBoardSettings({
+                    playbackSpeed: Number(e.target.value) as PlaybackSpeedOption,
+                  })
+                }
+                className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-[#2A313D] bg-slate-50 dark:bg-[#0B0E11] text-sm text-slate-900 dark:text-[#F3F5F7] cursor-pointer"
+              >
+                <option value={0.5}>0.5x (Slow)</option>
+                <option value={1}>1x (Normal)</option>
+                <option value={1.5}>1.5x (Fast)</option>
+                <option value={2}>2x (Rapid)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 dark:border-[#1E242E] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          {[
+            { key: 'showCoordinates' as const, label: 'Show Coordinates' },
+            { key: 'highlightLastMove' as const, label: 'Highlight Last Move' },
+            { key: 'animateMoves' as const, label: 'Move Animations' },
+            { key: 'soundEnabled' as const, label: 'Move Sound Effects' },
+          ].map((opt) => (
+            <label
+              key={opt.key}
+              className="inline-flex items-center gap-2 text-slate-700 dark:text-[#D1D5DB] cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                checked={boardSettings[opt.key]}
+                onChange={(e) => void updateBoardSettings({ [opt.key]: e.target.checked })}
+                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      {/* Analytics Preferences */}
+      <section
+        aria-labelledby="settings-analytics-heading"
+        className="rounded-xl border border-slate-200 dark:border-[#252B36] bg-white dark:bg-[#13171D] p-6 space-y-5"
+      >
+        <div className="flex items-start gap-3">
+          <BarChart3 className="w-5 h-5 text-emerald-500 mt-0.5 shrink-0" aria-hidden="true" />
+          <div>
+            <h2
+              id="settings-analytics-heading"
+              className="text-base font-semibold text-slate-900 dark:text-[#F3F5F7]"
+            >
+              Analytics Defaults
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-[#9CA3AF]">
+              Choose default filter windows and opponent rating tier thresholds.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label
+              htmlFor="settings-default-mode"
+              className="block text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-1.5"
+            >
+              Default Mode Filter
+            </label>
+            <select
+              id="settings-default-mode"
+              value={preferences?.defaultAnalyticsMode ?? 'all'}
+              onChange={(e) =>
+                void updatePreferences({
+                  defaultAnalyticsMode: e.target.value as AnalyticsModeFilter,
+                })
+              }
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-[#2A313D] bg-slate-50 dark:bg-[#0B0E11] text-sm text-slate-900 dark:text-[#F3F5F7] cursor-pointer"
+            >
+              <option value="all">All Modes</option>
+              <option value="rapid">Rapid</option>
+              <option value="blitz">Blitz</option>
+              <option value="bullet">Bullet</option>
+              <option value="daily">Daily</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-default-range"
+              className="block text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-1.5"
+            >
+              Default Date Window
+            </label>
+            <select
+              id="settings-default-range"
+              value={preferences?.defaultDateRange ?? 'all_time'}
+              onChange={(e) =>
+                void updatePreferences({
+                  defaultDateRange: e.target.value as Exclude<AnalyticsDateRangePreset, 'custom'>,
+                })
+              }
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-[#2A313D] bg-slate-50 dark:bg-[#0B0E11] text-sm text-slate-900 dark:text-[#F3F5F7] cursor-pointer"
+            >
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="this_month">This Month</option>
+              <option value="this_year">This Year</option>
+              <option value="all_time">All Time</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-opp-threshold"
+              className="block text-xs font-medium text-slate-500 dark:text-[#8B949E] mb-1.5"
+            >
+              Opponent Tier Threshold
+            </label>
+            <select
+              id="settings-opp-threshold"
+              value={preferences?.opponentRatingThreshold ?? DEFAULT_OPPONENT_RATING_THRESHOLD}
+              onChange={(e) =>
+                void updatePreferences({ opponentRatingThreshold: Number(e.target.value) })
+              }
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-[#2A313D] bg-slate-50 dark:bg-[#0B0E11] text-sm text-slate-900 dark:text-[#F3F5F7] cursor-pointer"
+            >
+              <option value={50}>±50 Elo</option>
+              <option value={100}>±100 Elo</option>
+              <option value={150}>±150 Elo</option>
+              <option value={200}>±200 Elo</option>
+            </select>
           </div>
         </div>
       </section>

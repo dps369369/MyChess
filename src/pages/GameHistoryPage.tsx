@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
-import { ExternalLink, FileCode2, Loader2, RefreshCw } from 'lucide-react';
+import { ExternalLink, FileCode2, Loader2, Play, RefreshCw } from 'lucide-react';
 import { PgnViewerModal } from '../components/PgnViewerModal';
 import { useAppContext } from '../context/AppContext';
 import { fetchPaginatedGames } from '../firebase/firestoreService';
@@ -16,6 +16,7 @@ export function GameHistoryPage() {
     syncStatus,
     startGameSync,
     setActiveRoute,
+    openGameInReplay,
   } = useAppContext();
 
   const [games, setGames] = useState<StoredChessGame[]>([]);
@@ -229,6 +230,14 @@ export function GameHistoryPage() {
                     </td>
                     <td className="py-3 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openGameInReplay(game)}
+                          className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                          <span>Replay</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setSelectedGame(game)}

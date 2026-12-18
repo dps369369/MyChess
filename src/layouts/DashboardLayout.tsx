@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  PlayCircle,
   RefreshCw,
   SearchCheck,
   Settings,
@@ -26,6 +27,7 @@ import { BrandLogo } from '../components/BrandLogo';
 
 const ROUTE_ICONS: Record<NavRouteId, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
+  'game-replay': PlayCircle,
   'game-review': SearchCheck,
   'game-history': History,
   performance: BarChart3,

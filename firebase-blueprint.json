@@ -148,6 +148,8 @@
         "totalPlayers": { "type": "number" },
         "percentile": { "type": "number" },
         "rating": { "type": "number" },
+        "source": { "type": "string", "enum": ["automa", "chesscom_api", "manual_verified", "unknown"], "maxLength": 32 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "unverified"] },
         "capturedAt": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -215,10 +217,48 @@
         "defaultCountry": { "type": "string", "maxLength": 64 },
         "autoSyncEnabled": { "type": "boolean" },
         "syncIntervalMinutes": { "type": "number" },
+        "defaultAnalyticsMode": { "type": "string", "enum": ["all", "rapid", "blitz", "bullet", "daily"] },
+        "defaultDateRange": { "type": "string", "enum": ["today", "7d", "30d", "90d", "this_month", "this_year", "all_time"] },
+        "opponentRatingThreshold": { "type": "number" },
+        "cacheAnalyticsSummary": { "type": "boolean" },
+        "boardTheme": { "type": "string", "enum": ["chesscom_green", "walnut_wood", "slate_blue", "tournament_emerald"] },
+        "pieceStyle": { "type": "string", "enum": ["neo", "classic", "minimal"] },
+        "showCoordinates": { "type": "boolean" },
+        "highlightLastMove": { "type": "boolean" },
+        "animateMoves": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "playbackSpeed": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "theme", "defaultCountry", "autoSyncEnabled", "syncIntervalMinutes", "createdAt", "updatedAt"]
+    },
+    "AnalyticsSummaryDoc": {
+      "title": "AnalyticsSummaryDoc",
+      "description": "Optional cached statistics summary computed locally from imported games at users/{uid}/analyticsCache/{username}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chessUsername": { "type": "string", "minLength": 2, "maxLength": 30, "pattern": "^[a-z0-9_\\-]+$" },
+        "totalImportedGames": { "type": "number" },
+        "lastGameEndTime": { "type": "number" },
+        "rapidGames": { "type": "number" },
+        "rapidWins": { "type": "number" },
+        "blitzGames": { "type": "number" },
+        "blitzWins": { "type": "number" },
+        "bulletGames": { "type": "number" },
+        "bulletWins": { "type": "number" },
+        "dailyGames": { "type": "number" },
+        "dailyWins": { "type": "number" },
+        "currentStreakType": { "type": "string", "enum": ["win", "loss", "draw", "none"] },
+        "currentStreakCount": { "type": "number" },
+        "longestWinStreak": { "type": "number" },
+        "longestLossStreak": { "type": "number" },
+        "computedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chessUsername", "totalImportedGames", "computedAt", "createdAt", "updatedAt"]
     },
     "SyncStatusDoc": {
       "title": "SyncStatusDoc",
@@ -291,6 +331,10 @@
     "/users/{uid}/settings/{docId}": {
       "schema": { "$ref": "#/entities/UserPreferencesDoc" },
       "description": "Synced user preferences (docId: preferences)."
+    },
+    "/users/{uid}/analyticsCache/{username}": {
+      "schema": { "$ref": "#/entities/AnalyticsSummaryDoc" },
+      "description": "Optional cached statistics summary computed locally from imported games."
     },
     "/users/{uid}/syncStatus/{docId}": {
       "schema": { "$ref": "#/entities/SyncStatusDoc" },

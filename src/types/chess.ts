@@ -1,12 +1,14 @@
-export const APP_VERSION = 'V1.1';
+export const APP_VERSION = 'V1.3';
 export const DEFAULT_SUGGESTED_USERNAME = 'LegendaryDPS';
 export const DEFAULT_COUNTRY = 'Bangladesh';
 export const DEFAULT_SYNC_INTERVAL_MINUTES = 15;
+export const DEFAULT_OPPONENT_RATING_THRESHOLD = 100;
 
 export type ThemeMode = 'dark' | 'light';
 
 export type NavRouteId =
   | 'dashboard'
+  | 'game-replay'
   | 'game-review'
   | 'game-history'
   | 'performance'
@@ -207,6 +209,9 @@ export interface RatingSnapshot {
   capturedAt: number;
 }
 
+export type RankingSource = 'automa' | 'chesscom_api' | 'manual_verified' | 'unknown';
+export type RankingVerificationStatus = 'verified' | 'unverified';
+
 export interface RankingSnapshot {
   uid: string;
   snapshotId: string;
@@ -218,6 +223,8 @@ export interface RankingSnapshot {
   totalPlayers?: number;
   percentile?: number;
   rating: number;
+  source?: RankingSource;
+  verificationStatus?: RankingVerificationStatus;
   capturedAt: number;
 }
 
@@ -235,12 +242,85 @@ export interface SyncStatusState {
   currentArchiveLabel?: string;
 }
 
+export type AnalyticsDateRangePreset =
+  | 'today'
+  | '7d'
+  | '30d'
+  | '90d'
+  | 'this_month'
+  | 'this_year'
+  | 'all_time'
+  | 'custom';
+
+export type AnalyticsModeFilter = 'all' | 'rapid' | 'blitz' | 'bullet' | 'daily';
+export type AnalyticsColorFilter = 'both' | 'white' | 'black';
+
+export type BoardThemeId =
+  | 'chesscom_green'
+  | 'walnut_wood'
+  | 'slate_blue'
+  | 'tournament_emerald';
+
+export type PieceStyleId = 'neo' | 'classic' | 'minimal';
+export type PlaybackSpeedOption = 0.5 | 1 | 1.5 | 2;
+
+export interface BoardCustomizationSettings {
+  boardTheme: BoardThemeId;
+  pieceStyle: PieceStyleId;
+  showCoordinates: boolean;
+  highlightLastMove: boolean;
+  animateMoves: boolean;
+  soundEnabled: boolean;
+  playbackSpeed: PlaybackSpeedOption;
+}
+
+export const DEFAULT_BOARD_SETTINGS: BoardCustomizationSettings = {
+  boardTheme: 'chesscom_green',
+  pieceStyle: 'neo',
+  showCoordinates: true,
+  highlightLastMove: true,
+  animateMoves: true,
+  soundEnabled: true,
+  playbackSpeed: 1,
+};
+
 export interface UserPreferences {
   uid: string;
   theme: ThemeMode;
   defaultCountry: string;
   autoSyncEnabled: boolean;
   syncIntervalMinutes: number;
+  defaultAnalyticsMode?: AnalyticsModeFilter;
+  defaultDateRange?: Exclude<AnalyticsDateRangePreset, 'custom'>;
+  opponentRatingThreshold?: number;
+  cacheAnalyticsSummary?: boolean;
+  boardTheme?: BoardThemeId;
+  pieceStyle?: PieceStyleId;
+  showCoordinates?: boolean;
+  highlightLastMove?: boolean;
+  animateMoves?: boolean;
+  soundEnabled?: boolean;
+  playbackSpeed?: PlaybackSpeedOption;
+}
+
+export interface CachedAnalyticsSummary {
+  uid: string;
+  chessUsername: string;
+  totalImportedGames: number;
+  lastGameEndTime?: number;
+  rapidGames?: number;
+  rapidWins?: number;
+  blitzGames?: number;
+  blitzWins?: number;
+  bulletGames?: number;
+  bulletWins?: number;
+  dailyGames?: number;
+  dailyWins?: number;
+  currentStreakType?: 'win' | 'loss' | 'draw' | 'none';
+  currentStreakCount?: number;
+  longestWinStreak?: number;
+  longestLossStreak?: number;
+  computedAt: number;
 }
 
 // Modular Ranking Service Types
@@ -268,6 +348,9 @@ export interface RankingLookupResult {
   percentile: number | null;
   rating: number | null;
   deltaFromPrevious: number | null;
+  bestRecordedRank: number | null;
+  source: RankingSource | null;
+  verificationStatus: RankingVerificationStatus;
   displayLabel: string;
   reason?: string;
   capturedAt: number | null;
@@ -282,9 +365,29 @@ export interface RatingHistoryChartPoint {
   daily?: number;
 }
 
-// Future-phase extension contracts (V1.2+)
+// Future-phase extension contracts (V1.4+ Stockfish, V1.5 Review, V1.6 Openings, V1.8 Gemini Coach)
 export interface FutureStockfishConfig {
   depth: number;
   threads: number;
   multiPv: number;
+}
+
+export interface FuturePositionEvaluationContract {
+  ply: number;
+  fen: string;
+  cp?: number;
+  mate?: number;
+  bestMoveUci?: string;
+}
+
+export interface FutureOpeningAnalysisContract {
+  ecoCode: string;
+  openingName: string;
+  variationName?: string;
+}
+
+export interface FutureCoachPromptContract {
+  gameId: string;
+  fen: string;
+  san: string;
 }

@@ -4,10 +4,14 @@ import { auth, googleProvider, testFirestoreConnection } from '../firebase/confi
 import {
   clearActiveChessAccountInProfile,
   ensureUserDocuments,
+  fetchAllImportedGames,
   fetchImportedGamesForChart,
   loadUserHydrationState,
   saveActiveChessAccount,
+  saveAnalyticsCacheSummary,
   saveUserPreferences,
+  saveVerifiedRankingSnapshots,
+  type SaveableUserPreferences,
 } from '../firebase/firestoreService';
 import { ChessServiceError, fetchChessComAccount } from '../services/chessApi';
 import { runIncrementalGameSync } from '../services/gameSyncService';
@@ -17,20 +21,25 @@ import {
   clearAllAccountCache,
   getCachedAccount,
   getCacheStats,
+  loadBoardSettings,
   loadConnectedUsername,
   loadSavedAccounts,
   loadSidebarCollapsed,
   loadTheme,
   removeSavedAccount,
+  saveBoardSettings,
   saveConnectedUsername,
   saveSidebarCollapsed,
   saveTheme,
   setCachedAccount,
 } from '../storage/localStore';
 import {
+  DEFAULT_BOARD_SETTINGS,
   DEFAULT_COUNTRY,
   DEFAULT_SYNC_INTERVAL_MINUTES,
   type AuthUserSummary,
+  type BoardCustomizationSettings,
+  type CachedAnalyticsSummary,
   type ChessAccountPayload,
   type ChessApiError,
   type FirebaseConnectionStatus,
@@ -45,6 +54,7 @@ import {
   type ThemeMode,
   type UserPreferences,
 } from '../types/chess';
+import { buildCachedAnalyticsSummary } from '../utils/analyticsEngine';
 import { computePerformanceOverview, validateChessUsername } from '../utils/chessStats';
 import { buildRatingHistorySeries } from '../utils/gameNormalizer';
 
@@ -84,18 +94,27 @@ interface AppContextValue {
   error: ChessApiError | null;
   cacheCount: number;
 
-  // V1.1 Sync, Imported Games, History & Rankings
+  // V1.1–V1.3 Sync, Analytics, Replay, History & Rankings
   preferences: UserPreferences | null;
-  updatePreferences: (
-    patch: Partial<Pick<UserPreferences, 'theme' | 'defaultCountry' | 'autoSyncEnabled' | 'syncIntervalMinutes'>>,
-  ) => Promise<void>;
+  updatePreferences: (patch: Partial<Omit<UserPreferences, 'uid'>>) => Promise<void>;
   syncStatus: SyncStatusState | null;
   recentGames: StoredChessGame[];
+  allGames: StoredChessGame[];
+  loadingAllGames: boolean;
+  allGamesLoadedKey: string | null;
+  loadFullGamesForAnalytics: (forceReload?: boolean) => Promise<void>;
+  analyticsSummaryCache: CachedAnalyticsSummary | null;
   totalImportedGames: number;
   ratingHistorySeries: RatingHistoryChartPoint[];
   rankingSnapshots: RankingSnapshot[];
   globalRapidRank: RankingLookupResult;
   bangladeshRapidRank: RankingLookupResult;
+  saveAutomaRankingSnapshots: (snapshots: RankingSnapshot[]) => Promise<number>;
+  selectedReplayGame: StoredChessGame | null;
+  setSelectedReplayGame: (game: StoredChessGame | null) => void;
+  openGameInReplay: (game: StoredChessGame) => void;
+  boardSettings: BoardCustomizationSettings;
+  updateBoardSettings: (patch: Partial<BoardCustomizationSettings>) => Promise<void>;
   startGameSync: () => Promise<void>;
   pauseGameSync: () => void;
 
@@ -142,14 +161,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<ChessApiError | null>(null);
   const [cacheCount, setCacheCount] = useState<number>(() => getCacheStats().count);
 
-  // V1.1 Firestore Hydrated Data
+  // V1.1–V1.3 Firestore Hydrated Data
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatusState | null>(null);
   const [recentGames, setRecentGames] = useState<StoredChessGame[]>([]);
   const [chartGames, setChartGames] = useState<StoredChessGame[]>([]);
+  const [allGames, setAllGames] = useState<StoredChessGame[]>([]);
+  const [loadingAllGames, setLoadingAllGames] = useState<boolean>(false);
+  const [allGamesLoadedKey, setAllGamesLoadedKey] = useState<string | null>(null);
+  const [analyticsSummaryCache, setAnalyticsSummaryCache] =
+    useState<CachedAnalyticsSummary | null>(null);
   const [totalImportedGames, setTotalImportedGames] = useState<number>(0);
   const [ratingSnapshots, setRatingSnapshots] = useState<RatingSnapshot[]>([]);
   const [rankingSnapshots, setRankingSnapshots] = useState<RankingSnapshot[]>([]);
+
+  // V1.3 Replay & Board Customization
+  const [selectedReplayGame, setSelectedReplayGame] = useState<StoredChessGame | null>(null);
+  const [boardSettings, setBoardSettings] = useState<BoardCustomizationSettings>(() =>
+    loadBoardSettings(),
+  );
 
   const abortRef = useRef<AbortController | null>(null);
   const syncAbortRef = useRef<AbortController | null>(null);
@@ -216,27 +246,140 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, []);
 
+  const buildSaveablePreferences = useCallback(
+    (
+      base: UserPreferences | null,
+      patch: Partial<Omit<UserPreferences, 'uid'>>,
+    ): SaveableUserPreferences => ({
+      theme: patch.theme ?? base?.theme ?? theme,
+      defaultCountry: patch.defaultCountry ?? base?.defaultCountry ?? DEFAULT_COUNTRY,
+      autoSyncEnabled: patch.autoSyncEnabled ?? base?.autoSyncEnabled ?? true,
+      syncIntervalMinutes:
+        patch.syncIntervalMinutes ?? base?.syncIntervalMinutes ?? DEFAULT_SYNC_INTERVAL_MINUTES,
+      ...(patch.defaultAnalyticsMode ?? base?.defaultAnalyticsMode
+        ? { defaultAnalyticsMode: patch.defaultAnalyticsMode ?? base?.defaultAnalyticsMode }
+        : {}),
+      ...(patch.defaultDateRange ?? base?.defaultDateRange
+        ? { defaultDateRange: patch.defaultDateRange ?? base?.defaultDateRange }
+        : {}),
+      ...(typeof (patch.opponentRatingThreshold ?? base?.opponentRatingThreshold) === 'number'
+        ? {
+            opponentRatingThreshold:
+              patch.opponentRatingThreshold ?? base?.opponentRatingThreshold,
+          }
+        : {}),
+      ...(typeof (patch.cacheAnalyticsSummary ?? base?.cacheAnalyticsSummary) === 'boolean'
+        ? { cacheAnalyticsSummary: patch.cacheAnalyticsSummary ?? base?.cacheAnalyticsSummary }
+        : {}),
+      ...(patch.boardTheme ?? base?.boardTheme
+        ? { boardTheme: patch.boardTheme ?? base?.boardTheme }
+        : {}),
+      ...(patch.pieceStyle ?? base?.pieceStyle
+        ? { pieceStyle: patch.pieceStyle ?? base?.pieceStyle }
+        : {}),
+      ...(typeof (patch.showCoordinates ?? base?.showCoordinates) === 'boolean'
+        ? { showCoordinates: patch.showCoordinates ?? base?.showCoordinates }
+        : {}),
+      ...(typeof (patch.highlightLastMove ?? base?.highlightLastMove) === 'boolean'
+        ? { highlightLastMove: patch.highlightLastMove ?? base?.highlightLastMove }
+        : {}),
+      ...(typeof (patch.animateMoves ?? base?.animateMoves) === 'boolean'
+        ? { animateMoves: patch.animateMoves ?? base?.animateMoves }
+        : {}),
+      ...(typeof (patch.soundEnabled ?? base?.soundEnabled) === 'boolean'
+        ? { soundEnabled: patch.soundEnabled ?? base?.soundEnabled }
+        : {}),
+      ...(patch.playbackSpeed ?? base?.playbackSpeed
+        ? { playbackSpeed: patch.playbackSpeed ?? base?.playbackSpeed }
+        : {}),
+    }),
+    [theme],
+  );
+
   const updatePreferences = useCallback(
-    async (
-      patch: Partial<Pick<UserPreferences, 'theme' | 'defaultCountry' | 'autoSyncEnabled' | 'syncIntervalMinutes'>>,
-    ) => {
+    async (patch: Partial<Omit<UserPreferences, 'uid'>>) => {
       if (!authUser) return;
-      const merged = {
-        theme: patch.theme ?? preferences?.theme ?? theme,
-        defaultCountry: patch.defaultCountry ?? preferences?.defaultCountry ?? DEFAULT_COUNTRY,
-        autoSyncEnabled: patch.autoSyncEnabled ?? preferences?.autoSyncEnabled ?? true,
-        syncIntervalMinutes:
-          patch.syncIntervalMinutes ??
-          preferences?.syncIntervalMinutes ??
-          DEFAULT_SYNC_INTERVAL_MINUTES,
-      };
+      const merged = buildSaveablePreferences(preferences, patch);
       if (patch.theme) {
         setThemeState(patch.theme);
       }
       setPreferences({ uid: authUser.uid, ...merged });
       await saveUserPreferences(authUser.uid, merged);
     },
-    [authUser, preferences, theme],
+    [authUser, buildSaveablePreferences, preferences],
+  );
+
+  const updateBoardSettings = useCallback(
+    async (patch: Partial<BoardCustomizationSettings>) => {
+      const next: BoardCustomizationSettings = { ...boardSettings, ...patch };
+      setBoardSettings(next);
+      saveBoardSettings(next);
+      if (authUser) {
+        const merged = buildSaveablePreferences(preferences, {
+          boardTheme: next.boardTheme,
+          pieceStyle: next.pieceStyle,
+          showCoordinates: next.showCoordinates,
+          highlightLastMove: next.highlightLastMove,
+          animateMoves: next.animateMoves,
+          soundEnabled: next.soundEnabled,
+          playbackSpeed: next.playbackSpeed,
+        });
+        setPreferences({ uid: authUser.uid, ...merged });
+        await saveUserPreferences(authUser.uid, merged);
+      }
+    },
+    [authUser, boardSettings, buildSaveablePreferences, preferences],
+  );
+
+  const openGameInReplay = useCallback((game: StoredChessGame) => {
+    setSelectedReplayGame(game);
+    setActiveRouteState('game-replay');
+    setMobileMenuOpen(false);
+  }, []);
+
+  const loadFullGamesForAnalytics = useCallback(
+    async (forceReload = false) => {
+      if (!authUser || !connectedUsername) return;
+      const cacheKey = `${authUser.uid}:${connectedUsername}`;
+      if (!forceReload && allGamesLoadedKey === cacheKey) return;
+      if (loadingAllGames) return;
+
+      setLoadingAllGames(true);
+      try {
+        const loaded = await fetchAllImportedGames(authUser.uid, connectedUsername, 4000);
+        setAllGames(loaded);
+        setAllGamesLoadedKey(cacheKey);
+        if (preferences?.cacheAnalyticsSummary !== false && loaded.length > 0) {
+          const summary = buildCachedAnalyticsSummary(authUser.uid, connectedUsername, loaded);
+          setAnalyticsSummaryCache(summary);
+          void saveAnalyticsCacheSummary(authUser.uid, summary);
+        }
+      } finally {
+        setLoadingAllGames(false);
+      }
+    },
+    [
+      allGamesLoadedKey,
+      authUser,
+      connectedUsername,
+      loadingAllGames,
+      preferences?.cacheAnalyticsSummary,
+    ],
+  );
+
+  const saveAutomaRankingSnapshots = useCallback(
+    async (snapshots: RankingSnapshot[]): Promise<number> => {
+      if (!authUser || snapshots.length === 0) return 0;
+      const saved = await saveVerifiedRankingSnapshots(authUser.uid, snapshots);
+      setRankingSnapshots((prev) => {
+        const seen = new Set(prev.map((s) => s.snapshotId));
+        return [...snapshots.filter((s) => !seen.has(s.snapshotId)), ...prev].sort(
+          (a, b) => b.capturedAt - a.capturedAt,
+        );
+      });
+      return saved;
+    },
+    [authUser],
   );
 
   const connectAccount = useCallback(
@@ -378,6 +521,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const seen = new Set(prev.map((g) => g.gameId));
             return [...prev, ...newlyAdded.filter((g) => !seen.has(g.gameId))].slice(-300);
           });
+          setAllGamesLoadedKey(null);
+          setAllGames((prev) => {
+            if (prev.length === 0) return prev;
+            const seen = new Set(prev.map((g) => g.gameId));
+            return [...newlyAdded.filter((g) => !seen.has(g.gameId)), ...prev].sort(
+              (a, b) => b.endTime - a.endTime,
+            );
+          });
         }
       },
     });
@@ -404,6 +555,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSyncStatus(null);
         setRecentGames([]);
         setChartGames([]);
+        setAllGames([]);
+        setAllGamesLoadedKey(null);
+        setAnalyticsSummaryCache(null);
+        setSelectedReplayGame(null);
         setTotalImportedGames(0);
         setRatingSnapshots([]);
         setRankingSnapshots([]);
@@ -427,8 +582,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setFirebaseStatus('connected');
         setPreferences(hydrated.preferences);
         setThemeState(hydrated.preferences.theme);
+        setBoardSettings({
+          boardTheme: hydrated.preferences.boardTheme ?? DEFAULT_BOARD_SETTINGS.boardTheme,
+          pieceStyle: hydrated.preferences.pieceStyle ?? DEFAULT_BOARD_SETTINGS.pieceStyle,
+          showCoordinates:
+            hydrated.preferences.showCoordinates ?? DEFAULT_BOARD_SETTINGS.showCoordinates,
+          highlightLastMove:
+            hydrated.preferences.highlightLastMove ?? DEFAULT_BOARD_SETTINGS.highlightLastMove,
+          animateMoves: hydrated.preferences.animateMoves ?? DEFAULT_BOARD_SETTINGS.animateMoves,
+          soundEnabled: hydrated.preferences.soundEnabled ?? DEFAULT_BOARD_SETTINGS.soundEnabled,
+          playbackSpeed:
+            hydrated.preferences.playbackSpeed ?? DEFAULT_BOARD_SETTINGS.playbackSpeed,
+        });
         setSyncStatus(hydrated.syncStatus);
         setRecentGames(hydrated.recentGames);
+        setAnalyticsSummaryCache(hydrated.analyticsSummary);
         setTotalImportedGames(hydrated.totalImportedGames);
         setRatingSnapshots(hydrated.ratingSnapshots);
         setRankingSnapshots(hydrated.rankingSnapshots);
@@ -566,6 +734,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
     setIsRefreshing(false);
     setChartGames([]);
+    setAllGames([]);
+    setAllGamesLoadedKey(null);
+    setAnalyticsSummaryCache(null);
+    setSelectedReplayGame(null);
     if (authUser) {
       void clearActiveChessAccountInProfile(authUser.uid);
     }
@@ -658,11 +830,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updatePreferences,
       syncStatus,
       recentGames,
+      allGames,
+      loadingAllGames,
+      allGamesLoadedKey,
+      loadFullGamesForAnalytics,
+      analyticsSummaryCache,
       totalImportedGames,
       ratingHistorySeries,
       rankingSnapshots,
       globalRapidRank,
       bangladeshRapidRank,
+      saveAutomaRankingSnapshots,
+      selectedReplayGame,
+      setSelectedReplayGame,
+      openGameInReplay,
+      boardSettings,
+      updateBoardSettings,
       startGameSync,
       pauseGameSync,
       connectAccount,
@@ -704,11 +887,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updatePreferences,
       syncStatus,
       recentGames,
+      allGames,
+      loadingAllGames,
+      allGamesLoadedKey,
+      loadFullGamesForAnalytics,
+      analyticsSummaryCache,
       totalImportedGames,
       ratingHistorySeries,
       rankingSnapshots,
       globalRapidRank,
       bangladeshRapidRank,
+      saveAutomaRankingSnapshots,
+      selectedReplayGame,
+      openGameInReplay,
+      boardSettings,
+      updateBoardSettings,
       startGameSync,
       pauseGameSync,
       connectAccount,

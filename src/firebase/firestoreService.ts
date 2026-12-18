@@ -14,18 +14,30 @@ import {
   where,
   writeBatch,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './config';
 import type {
+  AnalyticsDateRangePreset,
+  AnalyticsModeFilter,
   AuthUserSummary,
+  BoardThemeId,
+  CachedAnalyticsSummary,
   ChessAccountPayload,
+  PieceStyleId,
+  PlaybackSpeedOption,
   RankingSnapshot,
   RatingSnapshot,
   StoredChessGame,
   SyncStatusState,
   UserPreferences,
 } from '../types/chess';
-import { APP_VERSION, DEFAULT_COUNTRY, DEFAULT_SYNC_INTERVAL_MINUTES } from '../types/chess';
+import {
+  APP_VERSION,
+  DEFAULT_COUNTRY,
+  DEFAULT_OPPONENT_RATING_THRESHOLD,
+  DEFAULT_SYNC_INTERVAL_MINUTES,
+} from '../types/chess';
 
 export interface HydratedFirestoreUserState {
   activeChessUsername: string | null;
@@ -36,6 +48,7 @@ export interface HydratedFirestoreUserState {
   ratingSnapshots: RatingSnapshot[];
   rankingSnapshots: RankingSnapshot[];
   cachedChessAccountPayload: ChessAccountPayload | null;
+  analyticsSummary: CachedAnalyticsSummary | null;
 }
 
 function clampString(val: string | undefined | null, maxLen: number): string | undefined {
@@ -156,6 +169,12 @@ export async function loadUserHydrationState(uid: string): Promise<HydratedFires
 
     if (prefsSnap.exists()) {
       const sData = prefsSnap.data();
+      const modeVal = sData.defaultAnalyticsMode as AnalyticsModeFilter | undefined;
+      const rangeVal = sData.defaultDateRange as Exclude<AnalyticsDateRangePreset, 'custom'> | undefined;
+      const boardThemeVal = sData.boardTheme as BoardThemeId | undefined;
+      const pieceStyleVal = sData.pieceStyle as PieceStyleId | undefined;
+      const speedVal = sData.playbackSpeed as PlaybackSpeedOption | undefined;
+
       preferences = {
         uid,
         theme: sData.theme === 'light' ? 'light' : 'dark',
@@ -166,6 +185,37 @@ export async function loadUserHydrationState(uid: string): Promise<HydratedFires
           typeof sData.syncIntervalMinutes === 'number'
             ? sData.syncIntervalMinutes
             : DEFAULT_SYNC_INTERVAL_MINUTES,
+        ...(modeVal && ['all', 'rapid', 'blitz', 'bullet', 'daily'].includes(modeVal)
+          ? { defaultAnalyticsMode: modeVal }
+          : {}),
+        ...(rangeVal &&
+        ['today', '7d', '30d', '90d', 'this_month', 'this_year', 'all_time'].includes(rangeVal)
+          ? { defaultDateRange: rangeVal }
+          : {}),
+        ...(typeof sData.opponentRatingThreshold === 'number'
+          ? { opponentRatingThreshold: sData.opponentRatingThreshold }
+          : { opponentRatingThreshold: DEFAULT_OPPONENT_RATING_THRESHOLD }),
+        ...(typeof sData.cacheAnalyticsSummary === 'boolean'
+          ? { cacheAnalyticsSummary: sData.cacheAnalyticsSummary }
+          : {}),
+        ...(boardThemeVal &&
+        ['chesscom_green', 'walnut_wood', 'slate_blue', 'tournament_emerald'].includes(
+          boardThemeVal,
+        )
+          ? { boardTheme: boardThemeVal }
+          : {}),
+        ...(pieceStyleVal && ['neo', 'classic', 'minimal'].includes(pieceStyleVal)
+          ? { pieceStyle: pieceStyleVal }
+          : {}),
+        ...(typeof sData.showCoordinates === 'boolean'
+          ? { showCoordinates: sData.showCoordinates }
+          : {}),
+        ...(typeof sData.highlightLastMove === 'boolean'
+          ? { highlightLastMove: sData.highlightLastMove }
+          : {}),
+        ...(typeof sData.animateMoves === 'boolean' ? { animateMoves: sData.animateMoves } : {}),
+        ...(typeof sData.soundEnabled === 'boolean' ? { soundEnabled: sData.soundEnabled } : {}),
+        ...(speedVal && [0.5, 1, 1.5, 2].includes(speedVal) ? { playbackSpeed: speedVal } : {}),
       };
     }
 
@@ -324,12 +374,26 @@ export async function loadUserHydrationState(uid: string): Promise<HydratedFires
     const rankingQuery = query(
       collection(db, 'users', uid, 'rankingHistory'),
       orderBy('capturedAt', 'desc'),
-      limit(20),
+      limit(60),
     );
     const snap = await getDocs(rankingQuery);
     rankingSnapshots = snap.docs.map((d) => d.data() as RankingSnapshot);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, `users/${uid}/rankingHistory`);
+  }
+
+  let analyticsSummary: CachedAnalyticsSummary | null = null;
+  if (activeChessUsername) {
+    try {
+      const summarySnap = await getDoc(
+        doc(db, 'users', uid, 'analyticsCache', activeChessUsername),
+      );
+      if (summarySnap.exists()) {
+        analyticsSummary = summarySnap.data() as CachedAnalyticsSummary;
+      }
+    } catch {
+      // Optional summary cache; ignore if missing or unavailable
+    }
   }
 
   return {
@@ -341,6 +405,7 @@ export async function loadUserHydrationState(uid: string): Promise<HydratedFires
     ratingSnapshots,
     rankingSnapshots,
     cachedChessAccountPayload,
+    analyticsSummary,
   };
 }
 
@@ -530,24 +595,89 @@ export async function clearActiveChessAccountInProfile(uid: string): Promise<voi
   }
 }
 
+export type SaveableUserPreferences = Pick<
+  UserPreferences,
+  'theme' | 'defaultCountry' | 'autoSyncEnabled' | 'syncIntervalMinutes'
+> &
+  Partial<
+    Pick<
+      UserPreferences,
+      | 'defaultAnalyticsMode'
+      | 'defaultDateRange'
+      | 'opponentRatingThreshold'
+      | 'cacheAnalyticsSummary'
+      | 'boardTheme'
+      | 'pieceStyle'
+      | 'showCoordinates'
+      | 'highlightLastMove'
+      | 'animateMoves'
+      | 'soundEnabled'
+      | 'playbackSpeed'
+    >
+  >;
+
 export async function saveUserPreferences(
   uid: string,
-  prefs: Pick<UserPreferences, 'theme' | 'defaultCountry' | 'autoSyncEnabled' | 'syncIntervalMinutes'>,
+  prefs: SaveableUserPreferences,
 ): Promise<void> {
   const path = `users/${uid}/settings/preferences`;
+  const cleanPrefs: Record<string, unknown> = {
+    theme: prefs.theme,
+    defaultCountry: prefs.defaultCountry.slice(0, 64),
+    autoSyncEnabled: Boolean(prefs.autoSyncEnabled),
+    syncIntervalMinutes: Math.max(5, Math.min(1440, Math.round(prefs.syncIntervalMinutes))),
+  };
+
+  if (prefs.defaultAnalyticsMode !== undefined) {
+    cleanPrefs.defaultAnalyticsMode = prefs.defaultAnalyticsMode;
+  }
+  if (prefs.defaultDateRange !== undefined) {
+    cleanPrefs.defaultDateRange = prefs.defaultDateRange;
+  }
+  if (typeof prefs.opponentRatingThreshold === 'number') {
+    cleanPrefs.opponentRatingThreshold = Math.max(
+      10,
+      Math.min(1000, Math.round(prefs.opponentRatingThreshold)),
+    );
+  }
+  if (typeof prefs.cacheAnalyticsSummary === 'boolean') {
+    cleanPrefs.cacheAnalyticsSummary = prefs.cacheAnalyticsSummary;
+  }
+  if (prefs.boardTheme !== undefined) {
+    cleanPrefs.boardTheme = prefs.boardTheme;
+  }
+  if (prefs.pieceStyle !== undefined) {
+    cleanPrefs.pieceStyle = prefs.pieceStyle;
+  }
+  if (typeof prefs.showCoordinates === 'boolean') {
+    cleanPrefs.showCoordinates = prefs.showCoordinates;
+  }
+  if (typeof prefs.highlightLastMove === 'boolean') {
+    cleanPrefs.highlightLastMove = prefs.highlightLastMove;
+  }
+  if (typeof prefs.animateMoves === 'boolean') {
+    cleanPrefs.animateMoves = prefs.animateMoves;
+  }
+  if (typeof prefs.soundEnabled === 'boolean') {
+    cleanPrefs.soundEnabled = prefs.soundEnabled;
+  }
+  if (prefs.playbackSpeed !== undefined) {
+    cleanPrefs.playbackSpeed = prefs.playbackSpeed;
+  }
+
   try {
     const ref = doc(db, 'users', uid, 'settings', 'preferences');
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
         uid,
-        ...prefs,
+        ...cleanPrefs,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       await updateDoc(ref, {
-        ...prefs,
+        ...cleanPrefs,
         updatedAt: serverTimestamp(),
       });
     }
@@ -716,5 +846,101 @@ export async function fetchTotalImportedGamesCount(
     return snap.data().count;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllImportedGames(
+  uid: string,
+  chessUsername: string,
+  maxDocs = 4000,
+): Promise<StoredChessGame[]> {
+  const path = `users/${uid}/games`;
+  const target = chessUsername.trim().toLowerCase();
+  const collected: StoredChessGame[] = [];
+  let cursorDoc: QueryDocumentSnapshot | null = null;
+  const pageSize = 500;
+
+  try {
+    while (collected.length < maxDocs) {
+      const gamesCol = collection(db, 'users', uid, 'games');
+      const nextQuery = query(
+        gamesCol,
+        orderBy('endTime', 'desc'),
+        ...(cursorDoc ? [startAfter(cursorDoc)] : []),
+        limit(pageSize),
+      );
+      const snap: QuerySnapshot = await getDocs(nextQuery);
+      if (snap.empty) break;
+
+      for (const d of snap.docs) {
+        const game = d.data() as StoredChessGame;
+        if (game.chessUsername === target) {
+          collected.push(game);
+        }
+      }
+
+      if (snap.docs.length < pageSize) break;
+      cursorDoc = snap.docs[snap.docs.length - 1];
+    }
+    return collected;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveAnalyticsCacheSummary(
+  uid: string,
+  summary: CachedAnalyticsSummary,
+): Promise<void> {
+  const username = summary.chessUsername.trim().toLowerCase();
+  if (!username) return;
+  const path = `users/${uid}/analyticsCache/${username}`;
+  try {
+    const ref = doc(db, 'users', uid, 'analyticsCache', username);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ...summary,
+        uid,
+        chessUsername: username,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const { uid: _u, chessUsername: _c, ...updatable } = summary;
+      await updateDoc(ref, {
+        ...updatable,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveVerifiedRankingSnapshots(
+  uid: string,
+  snapshots: RankingSnapshot[],
+): Promise<number> {
+  if (snapshots.length === 0) return 0;
+  const path = `users/${uid}/rankingHistory`;
+  let saved = 0;
+  try {
+    for (const snapData of snapshots) {
+      const ref = doc(db, 'users', uid, 'rankingHistory', snapData.snapshotId);
+      const existing = await getDoc(ref);
+      if (!existing.exists()) {
+        await setDoc(ref, {
+          ...snapData,
+          uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+    }
+    return saved;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

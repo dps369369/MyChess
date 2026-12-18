@@ -28,10 +28,10 @@ export const NAVIGATION_SECTIONS: NavSectionConfig[] = [
     title: 'ANALYSIS',
     items: [
       {
-        id: 'game-review',
-        label: 'Game Review',
-        phase: 2,
-        description: 'Interactive Stockfish board evaluation and move classification',
+        id: 'game-replay',
+        label: 'Game Replay',
+        phase: 1,
+        description: 'Interactive Chess.com-style 8x8 board replay, move list, clocks, and PGN controls',
       },
       {
         id: 'game-history',
@@ -41,15 +41,22 @@ export const NAVIGATION_SECTIONS: NavSectionConfig[] = [
       },
       {
         id: 'performance',
-        label: 'Performance',
+        label: 'Analytics',
+        phase: 1,
+        description:
+          'Advanced statistics, interactive charts, opponent analysis, and monthly reports',
+      },
+      {
+        id: 'game-review',
+        label: 'Game Review',
         phase: 2,
-        description: 'Deep time-control, color, and phase accuracy breakdowns',
+        description: 'V1.4–V1.5 Stockfish board evaluation and move classification',
       },
       {
         id: 'openings',
         label: 'Openings',
         phase: 2,
-        description: 'ECO repertoire explorer and opening win-rate diagnostics',
+        description: 'V1.6 ECO repertoire explorer and opening win-rate diagnostics',
       },
     ],
   },
